@@ -24,7 +24,8 @@
 //                leave to use it; ⋯ Move to this PC / Move to this browser on any project, the one open here too.
 //   THIS PROJECT its name (renamed in place), Export project file…, and a card per scene: its picture, what is in it,
 //                how long it took to open. A click opens it (a compile) and goes back to the picture; ⋯ as on the cards
-//                over the tree (scenestrip.js sceneMenuItems); dragged, they reorder; + New scene.
+//                over the tree (scenestrip.js sceneMenuItems) and Copy / Move to project ▸ (0.next); dragged, they reorder,
+//                and dropped on a project at the side they go into it (Shift moves); + New scene.
 //   EXAMPLES     by audience and group (filemenu.js exampleGroups), each with what it shows: a copy goes into this
 //                project and is opened. An example is never edited, so opening one twice gives two.
 // While a library item is edited (library/edit.js) nothing here opens or adds: it stays isolated until saved or closed.
@@ -224,6 +225,48 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
             ;(onDisk ? flist : plist).appendChild(r)
         }
     }
+    /* A SCENE PUT INTO ANOTHER PROJECT (0.next; the user, 2026-12-21: "scenes van een project naar een ander project
+       gekopieerd of verplaatst vanuit de Project viewer"): its card's ⋯, or the card dropped on a project here (Shift
+       moves). What goes is the scene as its file would be (project.js serializeScene, read back): no library item's mark,
+       only the pictures it uses, its view. The other project is written in the store, never opened, and this one is
+       left where it was; a move then deletes the scene here, one undo step, as Delete does -- Ctrl+Z puts it back here
+       and the copy there stays. */
+    const send = guard(async (key, m, { move = false } = {}) => {
+        if (blocked()) return
+        const s = P.scene(BUILDER.project, key)
+        if (!s) return
+        if (move && BUILDER.project.scenes.filter(x => !x.doc.libraryItem).length < 2) return say('the last scene cannot leave its project')
+        const doc = P.parse(P.serializeScene(BUILDER.project, key)).doc
+        await session.sendScenes(m.id, [doc])
+        if (move) ops.remove(key)
+        say(`${move ? 'moved' : 'copied'} '${s.doc.title}' ${move ? 'to' : 'into'} ${m.name}`)
+        lastList = 0; look()
+    })
+    // ...a card dropped on a project row: copied, Shift moves (as a tree row dropped on a card, scenestrip.js)
+    const rowOf = e => {
+        const r = e.target.closest?.('.shell-proj-row[data-id]')
+        const m = r && projects.find(x => x.id === r.dataset.id)
+        return m && !m.here && e.dataTransfer.types.includes(MIME) ? { r, m } : null
+    }
+    const unmarkRows = () => { for (const r of side.querySelectorAll('.droptarget')) r.classList.remove('droptarget') }
+    // the browser's list and the folder's (0.next) alike
+    for (const list of [plist, flist]) {
+        list.addEventListener('dragover', e => {
+            unmarkRows()
+            const t = rowOf(e)
+            if (!t || t.m.elsewhere) return
+            e.preventDefault(); e.dataTransfer.dropEffect = e.shiftKey ? 'move' : 'copy'; t.r.classList.add('droptarget')
+        })
+        list.addEventListener('dragleave', e => { if (!list.contains(e.relatedTarget)) unmarkRows() })
+        list.addEventListener('drop', e => {
+            unmarkRows()
+            const t = rowOf(e), key = e.dataTransfer.getData(MIME)
+            if (!t || !key) return
+            e.preventDefault()
+            if (t.m.elsewhere) return say('another tab has it open: close it there first')
+            send(key, t.m, { move: e.shiftKey })
+        })
+    }
     // ...and stays here, its scenes the cards, none compiled (above)
     const openProject = guard(async m => {
         if (m.here || blocked()) return
@@ -290,7 +333,7 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
             else pic.appendChild(el('span', 'shell-pv-nopic', 'no picture yet: it is taken while the scene is shown'))
             if (c.here) pic.appendChild(el('span', 'shell-pv-badge', 'open'))
             const more = el('button', 'shell-pv-more', '⋯'); more.type = 'button'; more.title = 'Open, duplicate, export, delete'
-            more.onclick = e => { e.stopPropagation(); popupMenu(sceneMenuItems({ BUILDER, ops, key: c.key, open: openScene, exportScene, off }), { under: more }) }
+            more.onclick = e => { e.stopPropagation(); popupMenu(sceneMenuItems({ BUILDER, ops, key: c.key, open: openScene, exportScene, off, projects, send }), { under: more }) }
             const b = el('div', 'shell-pv-cardb')
             b.append(el('div', 'shell-pv-title', c.title),
                 el('div', 'shell-pv-cmeta', `${c.unit} · ${c.objects} object${c.objects === 1 ? '' : 's'} · ${c.lights} light${c.lights === 1 ? '' : 's'}`),
@@ -316,7 +359,7 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
     grid.addEventListener('dragstart', e => {
         const d = e.target.closest?.('.shell-pv-card[data-key]')
         if (!d || item()) { e.preventDefault(); return }
-        e.dataTransfer.setData(MIME, d.dataset.key); e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData(MIME, d.dataset.key); e.dataTransfer.effectAllowed = 'copyMove'
     })
     const unmark = () => { for (const d of grid.querySelectorAll('.dropline')) d.classList.remove('dropline') }
     grid.addEventListener('dragover', e => {

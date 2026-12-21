@@ -252,6 +252,22 @@ const fakeLocks = () => {
     const s3 = await t3.X.start()
     ok('an unreadable project opened last: a fresh one of the demo, and it says which and why', /'Bad' could not be read/.test(s3.note) && s3.meta.id !== bad.id, s3.note)
     ok('...the unreadable one kept unchanged', (await backend.get('project', bad.id)).text === 'not json')
+
+    // SCENES SENT TO ANOTHER PROJECT (0.next): written into it in the store, never opened, its session as it was
+    const sent = M.setView(P.blankScene('Sent'), { camera: { ...M.CAMERA_DEFAULTS, distance: 7 } })
+    const before = (await S.read(other.id)).workspace.current
+    const r = await t1.X.sendScenes(other.id, [sent])
+    const back = (await S.read(other.id)).workspace
+    eq('a scene sent to another project: added at its end, its view with it', [back.project.scenes.map(s => s.doc.title), back.project.scenes.at(-1).doc.view.camera.distance], [['o1', 'Sent'], 7])
+    ok('...its key the one returned, the scene it was left on and its list entry kept', r.keys[0] === back.project.scenes.at(-1).key && back.current === before && r.meta.scenes === 2)
+    await t1.X.sendScenes(other.id, [sent])
+    eq('...sent again: a title it has given a number', (await S.read(other.id)).workspace.project.scenes.map(s => s.doc.title), ['o1', 'Sent', 'Sent 2'])
+    ok('...the document sent not changed by it', sent.title === 'Sent')
+    await throws('not to the project open here', () => t1.X.sendScenes(n.id, [sent]), /open here/)
+    await throws('nor to one another tab has: it would save its own over it', () => t1.X.sendScenes(s3.meta.id, [sent]), /another tab/)
+    await throws('nor to one that cannot be read...', () => t1.X.sendScenes(bad.id, [sent]))
+    ok('...which stays as it was', (await backend.get('project', bad.id)).text === 'not json')
+    await throws('nothing to send is refused', () => S.addScenes(other.id, []), /no scene/)
 }
 
 console.log(fail ? `\n${fail} FAILED, ${pass} passed` : `${pass} assertions pass.`)

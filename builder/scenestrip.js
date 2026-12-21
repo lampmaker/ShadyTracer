@@ -59,16 +59,30 @@ export function sceneCards(project, current) {
 /** A SCENE'S MENU, the card's ⋯ here and in the Project panel (workspace/projectview.js): Open · Duplicate · Export scene
  *  file… · Delete. Another scene's copy is made beside it and the scene being worked on stays; the last scene cannot go.
  *  `open` and `exportScene` are the caller's (key => void); `off`: everything that adds, opens or deletes greyed. */
-export function sceneMenuItems({ BUILDER, ops, key, open, exportScene, off = false }) {
+/* `projects` and `send` (0.next, the Project panel's only): the other projects kept, as session.list gives them, and
+   send(key, project, { move }) putting the scene into one. A project another tab has is offered greyed, saying why:
+   that tab would save its own copy over the scene. Moving the last scene is refused as deleting it is. */
+export function sceneMenuItems({ BUILDER, ops, key, open, exportScene, off = false, projects = null, send = null }) {
     const c = BUILDER.projectModel.scene(BUILDER.project, key)
     if (!c) return []
     const here = key === BUILDER.current
     const others = BUILDER.project.scenes.filter(s => !s.doc.libraryItem).length
+    const to = move => {
+        const list = (projects ?? []).filter(m => !m.here)
+        if (!list.length) return [{ label: 'no other project: + New project makes one', off: true }]
+        /* a project in the folder on this PC (workspace/folder.js) named so: a browser's and a folder's may share a name */
+        return list.map(m => ({ label: m.where === 'folder' ? `${m.name} (this PC)` : m.name, off: m.elsewhere, run: () => send(key, m, { move }),
+            title: m.elsewhere ? 'Another tab has it open: close it there first' : move ? `Into '${m.name}', and out of this one (Ctrl+Z puts it back here)` : `A copy into '${m.name}'; this one stays` }))
+    }
     return [
         { label: c.doc.title, header: true },
         ...(here ? [] : [{ label: 'Open', off, run: () => open(key), title: 'Work on it: a compile' }]),
         { label: here ? 'Duplicate this scene' : 'Duplicate', off, run: () => ops.duplicate(key, { go: here }),
           title: here ? 'A copy right after it, worked on' : 'A copy right after it; you stay on the scene you are working on' },
+        ...(send ? [
+            off ? { label: 'Copy to project', off: true } : { label: 'Copy to project', items: to(false) },
+            off || others < 2 ? { label: 'Move to project', off: true, title: off ? '' : 'The last scene cannot leave its project' } : { label: 'Move to project', items: to(true) },
+        ] : []),
         { label: 'Export scene file…', run: () => exportScene(key), title: 'This scene alone, as a file' },
         { separator: true },
         { label: here ? 'Delete this scene' : 'Delete', off: off || others < 2, run: () => ops.remove(key),

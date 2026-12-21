@@ -161,6 +161,16 @@ export function createSession({ store, tabs, autosave, firstVisit, apply = async
                 return m
             } finally { autosave.hold(false) }
         },
+        /**
+         * SCENES SENT TO ANOTHER PROJECT (0.next): `docs` added to project `id` (store.addScenes). Not the one open here
+         * (Duplicate is that), nor one another tab has: that tab holds the project in memory and would save it over
+         * the scenes added. What this tab has is not saved first: nothing of it is read.
+         */
+        async sendScenes(id, docs) {
+            if (id === autosave.id) throw new Error('it is the project open here: Duplicate copies a scene within it')
+            if ((await tabs.others()).has(id)) throw new Error('it is open in another tab: close it there first, or copy the scene from there')
+            return store.addScenes(id, docs)
+        },
         exportText: (id, opts) => store.text(id, opts),
         /** A copy this tab was working on became a project (autosave's onCreated): it is this tab's now. */
         async adopt(meta) {

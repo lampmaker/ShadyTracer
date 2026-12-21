@@ -19,7 +19,8 @@
 //   - a reload: the same scenes, the scene worked on, the camera; a library item being edited, reopened, the cards waiting
 //   - a second tab: its own copy, made on its first edit and not over the first tab's
 //   - the Project panel: which project is here and which elsewhere, rename, duplicate, download, open, delete asking, new,
-//     import; this project's scenes opened from it, an example added
+//     import; this project's scenes opened from it, an example added; a scene copied to another project by its ⋯ and
+//     moved there by a drop with Shift (0.next), not to one another tab has, the last one not moved
 //   - Projects on this PC (0.next): the origin's private file system as the folder (the picker is a person's to answer):
 //     chosen, the project open here moved into it and saved there, its camera by Ctrl+S, a file put there by hand listed,
 //     one changed on the disk not written over, a new project there, one moved back, a file deleted
@@ -527,6 +528,49 @@ ok('Import from file…, a project file: a project of its own, opened', r.info.n
 await p.waitForTimeout(300)
 ok('...the line over the tree names it', /filed/.test(await line()))
 
+// SCENES TO ANOTHER PROJECT (0.next): a card's ⋯ › Copy to project ▸, a card dropped on a project (Shift moves)
+await p.evaluate(() => CHECK.tree.sceneOps.add()); await settle(p)
+await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(300)
+const ids = await p.evaluate(async () => Object.fromEntries((await CHECK.SESSION.list()).map(m => [m.name, m.id])))
+const scenesOf = id => p.evaluate(async id => (await CHECK.store.read(id)).workspace.project.scenes.map(s => s.doc.title), id)
+const cardKey = t => p.evaluate(t => CHECK.BUILDER.project.scenes.find(s => s.doc.title === t)?.key, t)
+const lampBefore = await scenesOf(ids['Lamp B'])
+const hereBefore = await titles()
+let k = await cardKey('From a file')
+await p.hover(`#pv .shell-pv-card[data-key="${k}"]`)
+await p.click(`#pv .shell-pv-card[data-key="${k}"] .shell-pv-more`)
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("Copy to project"))', 'mouseup')
+r = await p.$$eval('.shell-dropdown', ds => [...ds.at(-1).querySelectorAll('.shell-item')].map(x => [x.querySelector('.shell-label').textContent, !x.classList.contains('off')]))
+ok('Copy to project ▸: the other projects, one another tab has greyed, not this one',
+   r.some(([l, on]) => l === 'Lamp B' && on) && r.some(([l, on]) => l === 'My project (copy)' && !on) && !r.some(([l]) => l === 'filed'), JSON.stringify(r))
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("Lamp B"))', 'mouseup')
+await p.waitForFunction(async ([id, n]) => (await CHECK.store.read(id)).workspace.project.scenes.length > n, [ids['Lamp B'], lampBefore.length], { timeout: 4000 }).catch(() => { })
+r = { lamp: await scenesOf(ids['Lamp B']), here: await titles(), info: await p.evaluate(() => CHECK.SESSION.info().name) }
+ok('...a copy at the end of that project, this one unchanged and still the one open here',
+   JSON.stringify(r.lamp) === JSON.stringify([...lampBefore, 'From a file']) && JSON.stringify(r.here) === JSON.stringify(hereBefore) && r.info === 'filed', JSON.stringify(r))
+// dropped on a project: Shift moves
+const drop = (key, id, shiftKey) => p.evaluate(([key, id, shiftKey]) => {
+    const dt = new DataTransfer(); dt.setData('application/x-shady-scene', key)
+    const row = document.querySelector(`#pv .shell-proj-row[data-id="${id}"]`)
+    for (const type of ['dragover', 'drop']) row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, shiftKey }))
+}, [key, id, shiftKey])
+await drop(k, ids['My project (copy)'], true); await p.waitForTimeout(300)
+ok('a card dropped on a project another tab has: refused, nothing moved', JSON.stringify(await titles()) === JSON.stringify(hereBefore))
+await drop(k, ids['Lamp B'], true)
+await p.waitForFunction(t => !CHECK.BUILDER.project.scenes.some(s => s.doc.title === t), 'From a file', { timeout: 4000 }).catch(() => { })
+r = { lamp: await scenesOf(ids['Lamp B']), here: await titles() }
+ok('...on another with Shift: moved -- into it (its title numbered) and out of this one',
+   JSON.stringify(r.lamp) === JSON.stringify([...lampBefore, 'From a file', 'From a file 2']) && JSON.stringify(r.here) === JSON.stringify(hereBefore.filter(t => t !== 'From a file')), JSON.stringify(r))
+await p.evaluate(() => CHECK.BUILDER.undo())
+ok('...Ctrl+Z puts it back here, the copy there staying', JSON.stringify(await titles()) === JSON.stringify(hereBefore) && (await scenesOf(ids['Lamp B'])).length === lampBefore.length + 2)
+await p.evaluate(() => CHECK.tree.sceneOps.remove(CHECK.BUILDER.project.scenes.find(s => s.doc.title === 'From a file').key)); await settle(p)
+k = await cardKey('New scene')
+await p.hover(`#pv .shell-pv-card[data-key="${k}"]`)
+await p.click(`#pv .shell-pv-card[data-key="${k}"] .shell-pv-more`)
+r = await p.$$eval('.shell-dropdown .shell-item', e => e.filter(x => x.querySelector('.shell-label')?.textContent === 'Move to project').map(x => x.classList.contains('off')))
+ok('...the last scene: Move to project greyed', r.length === 1 && r[0], JSON.stringify(r))
+await p.keyboard.press('Escape')
+
 // ---- PROJECTS ON THIS PC (0.next): a folder of files -- the origin's private file system standing in for the one chosen
 const disk = () => p.evaluate(async () => { const d = await CHECK.opfs(), out = {}; for await (const h of d.values()) if (h.kind === 'file') out[h.name] = await (await h.getFile()).text(); return out })
 const fhead = () => p.evaluate(() => [...document.querySelectorAll('#pv .shell-pv-h')].map(h => h.textContent))
@@ -570,6 +614,17 @@ await p.click('#pv .shell-proj-btn:has-text("+ New project here")')
 await p.waitForFunction(() => CHECK.SESSION.info().name === 'New project' && CHECK.SESSION.info().id?.startsWith('f'), null, { timeout: 4000 }).catch(() => { })
 ok('+ New project here: a file, opened here', (await p.evaluate(() => CHECK.SESSION.info().id?.startsWith('f'))) && 'New project.json' in await disk())
 await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(400)
+// a scene copied into a project on this PC, named so in the menu
+const filedId = await p.evaluate(async () => (await CHECK.SESSION.list()).find(m => m.name === 'filed').id)
+const filedBefore = await scenesOf(filedId)
+k = await cardKey('New scene')
+await p.hover(`#pv .shell-pv-card[data-key="${k}"]`)
+await p.click(`#pv .shell-pv-card[data-key="${k}"] .shell-pv-more`)
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("Copy to project"))', 'mouseup')
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("filed (this PC)"))', 'mouseup')
+await p.waitForFunction(() => /copied 'New scene' into filed/.test(CHECK.T.said.at(-1)), null, { timeout: 4000 }).catch(() => { })
+r = await scenesOf(filedId)
+ok('Copy to project ▸ "filed (this PC)": the scene into its file', r.length === filedBefore.length + 1 && r.at(-1) === 'New scene' && /"New scene"/.test((await disk())['filed.json']), JSON.stringify(r))
 await pmenu('filed', 'Move to this browser'); await pick('Move to this browser')
 await p.waitForFunction(() => CHECK.T.said.at(-1) === 'moved filed into this browser', null, { timeout: 4000 }).catch(() => { })
 r = { files: Object.keys(await disk()), back: await p.evaluate(async () => (await CHECK.SESSION.list()).find(m => m.name === 'filed')?.where) }

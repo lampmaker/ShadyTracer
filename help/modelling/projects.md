@@ -19,7 +19,10 @@ writes at once, if you like to press it.
 - The **project's name** over the tree, or **File › Projects…**, opens the **Project panel**, a tab beside the picture:
   - your projects in this browser: open, new, rename, duplicate, download, delete. Opening one keeps you in the panel
     with its scenes, and nothing is compiled until you click the scene you want;
-  - this project's scenes, larger;
+  - this project's scenes, larger. A card's **⋯** also has **Copy to project ▸** and **Move to project ▸**, and a card
+    dropped on a project at the side is copied into it (hold **Shift** to move it). The other project is not opened;
+    the scene goes at the end of its list. **Ctrl Z** brings a moved scene back here, and the copy there stays. A
+    project open in another tab cannot take a scene: that tab would save over it;
   - the **examples**, by who they are for, each with what it shows: a click adds a copy to the project.
 - Right-click a row in the tree to copy or move it to another scene.
 - A second browser tab on the same project works on its own copy, so two tabs never overwrite each other.
