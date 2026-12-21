@@ -67,7 +67,7 @@ function builtinEntry(B) {
    its built-in's powers; a light's size, and a haze box's, which are always lengths */
 function unitsOf(doc, n) {
     if (n.type === 'light') return { lengths: new Set(['width', 'height', 'radius']), perLength: {} }
-    if (n.type === 'haze') return { lengths: new Set(['size']), perLength: {} }
+    if (n.type === 'haze' || n.type === 'section') return { lengths: new Set(['size']), perLength: {} }
     const B = blockOf(doc, n)
     return { lengths: new Set(B?.lengths || n.lengths || []), perLength: { ...(builtinEntry(B)?.perLength || {}) } }
 }

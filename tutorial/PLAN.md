@@ -121,6 +121,9 @@ the CI's list read from CLAUDE.md. *Read:* rtiow, pbr.
 3. **Building and bending shapes** (draft): union, intersection and subtraction, hard and blended; the blend's normal
    and the warped fillet; fold's surface (argmin |d|) and medium (least deep: right for nested solids, a guess for
    overlapping ones), and why a group that is one shape of a join is joined by a hard union before it is folded;
+   the section box (0.next) as the other way round: one subtraction applied to fold's answer, max(d, -box), which cuts
+   each nested solid where it is where a group less a box would have made them one (section.js, codegen.js THE
+   CROSS-SECTION);
    `warp(k)` and the twist's divisor √(1 + c²) against the map's largest stretch
    (c + √(c² + 4)) / 2 (the flat world's swirl, and a 3D plate measured by the test at 1.14); the noise relief raw,
    divided and with its shell, a ray rocking for 300 steps → scene_api.js, modifiers.js, codegen.js combine,

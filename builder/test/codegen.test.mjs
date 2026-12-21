@@ -441,8 +441,8 @@ ok('and none of scenes/common.js\'s override uniforms', !('matColorR' in built.u
         ok(`${key}: ranges only for numbers`, !unranged.length, unranged.join(', '))
         ok(`${key}: in a group the menu and the library know`, SHAPE_GROUPS.some(g => g.key === def.group), String(def.group))
     }
-    eq('code is the only kind of shape; a light, an export box and a haze box are the other object types (their shapes have to stay known)',
-        Object.keys(NODE_TYPES).sort(), ['code', 'haze', 'light'])
+    eq('code is the only kind of shape; a light, a haze box and a section box (0.next) are the other object types (their shapes have to stay known)',
+        Object.keys(NODE_TYPES).sort(), ['code', 'haze', 'light', 'section'])
 
     /* A NEW PRIMITIVE AND A VERSION 8 NODE OF THE SAME TYPE COMPILE ALIKE. The upgrade gives an old
        file the code its type emitted (model.js v8to9); the library is where new ones start. Apart

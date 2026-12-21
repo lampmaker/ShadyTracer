@@ -52,7 +52,8 @@ export const visibilityOf = mfp => KOSCHMIEDER * mfp
  *  (They were exportbox.js's, shared with the export box, until 0.83.0.) */
 export function boxCorners(doc, id) {
     const node = lineage(doc, id)[0]
-    if (!node || node.type !== 'haze') return null
+    // ...and a section box's (section.js, version 32): the same box, a size centred on its origin
+    if (!node || (node.type !== 'haze' && node.type !== 'section')) return null
     const s = node.params?.size || HAZE_PARAMS.size
     return corners({ frames: framesTo(doc, id), lo: [-s.x / 2, -s.y / 2, -s.z / 2], hi: [s.x / 2, s.y / 2, s.z / 2] })
 }

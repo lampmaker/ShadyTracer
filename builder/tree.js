@@ -95,6 +95,8 @@ const NODE_MENU = [
     { label: 'Lights', items: Object.entries(LIGHT_SHAPES).map(([k, s]) => ({ label: s.label, type: 'light', value: `light:${k}` })) },
     /* dust in the air inside it (hazebox.js, the renderer's core/haze.js): draws nothing; one a scene */
     { label: 'Haze box (dust in the air)', type: 'haze', value: 'haze' },
+    /* the scene cut open (section.js): everything solid inside it taken away, the cut faces in its material; one a scene */
+    { label: 'Section box (cut the scene open)', type: 'section', value: 'section' },
     /* everything above and more -- a lens in its glass, an LED, one's own -- in the Library panel */
     { label: 'From the library…', type: 'library', value: 'library' },
 ]
@@ -200,6 +202,7 @@ export function rowsFor(project, { current = project.scenes[0]?.key, collapsed =
         /* WHAT AN OBJECT WEARS (model.js wornMaterial): `over` is the material a group above gives it, which it wears
            unless it keeps its own -- said "(own)" there, the one that stands out from its group */
         const objectNote = (n, over) => n.type === 'haze' ? 'haze'
+            : n.type === 'section' ? `section, ${matLabel(n.material)}`
             : n.type === 'light' || over == null ? matLabel(n.material)
             : n.ownMaterial === true ? `${matLabel(n.material)} (own)` : matLabel(over)
         /* A CHILD OF A GROUP (model version 14): its join as a toggle (TOGGLES.join) on every shape of a group;
@@ -209,7 +212,7 @@ export function rowsFor(project, { current = project.scenes[0]?.key, collapsed =
         const handles = new Map()
         const handleIn = (g, id) => { if (!handles.has(g)) handles.set(g, handlesOf(g)); return handles.get(g).get(id) }
         const joinOn = (n, parent) => {
-            if (!parent || parent === doc.root || n.type === 'light' || n.type === 'haze') return { toggle: null, mark: '', own: '' }
+            if (!parent || parent === doc.root || n.type === 'light' || n.type === 'haze' || n.type === 'section') return { toggle: null, mark: '', own: '' }
             const base = baseOf(parent)?.id === n.id, how = base ? 'base' : joinOf(n)
             if (!isCsg(parent)) return { toggle: how, mark: '', own: '' }
             return { toggle: how, mark: `${GLYPH[how]} ${handleIn(parent, n.id)}  `, own: base ? '' : n.joinBlend != null ? `  · ${n.joinShape ?? 'blend'} ${n.joinBlend}` : n.joinShape ? `  · ${n.joinShape}` : '' }
@@ -387,6 +390,19 @@ export function installBuilderTree(container, BUILDER, { onStatus = () => { }, o
         /* a haze box draws nothing, but its presence is the kernels' text (core/haze.js): it applies */
         if (value === 'haze')
             return edit('add haze box', () => M.addHazeBox(doc(), parentRow.mid), { scene, select: n => n.id })
+        /* a section box cuts the whole scene, so it goes at the top level whatever row the + was on, cutting away the +x half
+           of what the scene's objects are estimated to fill (section.js sectionFit) -- a compile: the cut is the SDF's text */
+        if (value === 'section')
+            return edit('add section box', () => {
+                const d = doc()
+                let b = null
+                M.walk(d, n => {
+                    if (n.kind !== 'object' || n.type === 'haze' || n.type === 'section' || n.enabled === false) return
+                    const e = estimateBox(d.root, n, d)
+                    if (e) b = b ? { lo: b.lo.map((v, k) => Math.min(v, e.lo[k])), hi: b.hi.map((v, k) => Math.max(v, e.hi[k])) } : e
+                })
+                return M.addSectionBox(d, d.root.id, M.sectionFit(b) ?? {})
+            }, { scene, select: n => n.id })
         const prim = typeof value === 'string' && value.startsWith('prim:') ? primitiveObject(value.slice(5)) : null
         // wearing the scene's default material (model.defaultMaterial: the first surface in its list)
         edit(`add ${prim ? prim.label : 'code'}`, () => M.addObject(doc(), parentRow.mid,

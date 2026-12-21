@@ -196,7 +196,7 @@ export const foldsItself = (doc, n) => n?.kind === 'group' && (groupHasCode(doc,
 export const measured = doc => {
     const out = []
     walk(doc, n => {
-        if (n.kind === 'object' && n.type !== 'haze' && !(n.type === 'light' && n.light?.shape === 'rayfile')) out.push(n.id)
+        if (n.kind === 'object' && n.type !== 'haze' && n.type !== 'section' && !(n.type === 'light' && n.light?.shape === 'rayfile')) out.push(n.id)
         else if (n !== doc.root && foldsItself(doc, n)) out.push(n.id)
     })
     return out
@@ -586,7 +586,7 @@ export function cullBoxes(doc, B, { nested = false } = {}) {
 function contentOf(g, all) {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
     for (const c of g.children || []) {
-        if (c.type === 'haze' || (c.type === 'light' && c.light?.shape === 'rayfile')) continue
+        if (c.type === 'haze' || c.type === 'section' || (c.type === 'light' && c.light?.shape === 'rayfile')) continue
         const b = c.enabled === false ? null : all.get(c.id)
         if (!b) return null
         for (let k = 0; k < 8; k++) {

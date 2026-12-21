@@ -180,7 +180,11 @@ export const FORMAT = 'raytracer-scene'
    whether light sampling aims at the sun. v30to31: sunOutside = 1.28 x sunIlluminance (128 klx above the air for the
    old default's 100 klx: the new model's own figure at the default sun is 91 klx), the sky's setting dropped. A
    builder of 30 refuses a file of 31 rather than read its environment without a sun. */
-export const VERSION = 31
+/* 32: A CROSS-SECTION BOX (0.next; builder/section.js; the user, 2026-12-21): an object of type 'section', a size and a
+   material, which cuts everything solid inside it away -- the box's walls the cut faces, in its material. One a scene.
+   Nothing in a version 31 file changes; a builder of 31 refuses a file of 32 (an object type it does not know), rather
+   than drop the box on its first save. */
+export const VERSION = 32
 /** The most copies an array has: each is a walk of its children at every step near them, until a BVH can tell which
  *  copies are near (call 4: chosen, not measured). */
 export const ARRAY_MAX = 16
@@ -199,7 +203,7 @@ export const OPTICS_ROLES = ['detector', 'limiter']
 export const roleOf = n => OPTICS_ROLES.includes(n?.opticsRole) ? n.opticsRole : null
 /** Whether a node can have a role: an object with a surface -- not a light (it emits), a box (it has no surface), a group
  *  (its objects each have their own) or the root. */
-export const canHaveRole = n => n?.kind === 'object' && n.type !== 'light' && !isBoxType(n.type)
+export const canHaveRole = n => n?.kind === 'object' && !notShape(n.type)
 /** The type of a material, with the default filled in. */
 export const typeOf = m => m?.type ?? 'surface'
 export { LIGHT_SHAPES, LIGHT_DEFAULTS, lightOf, lightDefaults, hasFace, lightRGB, lightDisplayRGB, lightChromaticity } from './lights.js'
@@ -209,6 +213,8 @@ import { LIGHT_SHAPES, LIGHT_DEFAULTS, lightOf, lightDefaults, lightProblems, ro
 export { HAZE_PARAMS, HAZE_DEFAULTS, hazeSettings } from './hazebox.js'
 import { HAZE_PARAMS, HAZE_DEFAULTS, hazeProblems, hazeNode } from './hazebox.js'
 import { warpProblems, canWarp } from './warp.js'
+export { SECTION_PARAMS, SECTION_COLOUR, SECTION_MATERIAL_LABEL, sectionNode, sectionFit } from './section.js'
+import { SECTION_PARAMS, SECTION_COLOUR, SECTION_MATERIAL_LABEL, sectionProblems, sectionNode } from './section.js'
 import { skyProblems, hasSky } from './sky.js'
 import { envParamProblems, envParamUniforms, ENV_PARAM_SLOTS, replaceWords } from '../lib/pathtracer/core/environment.js'
 export { SKY_TEMPLATE, STUDIO_TEMPLATE, STARS_TEMPLATE, SKY_PRESETS, SKY_FN, SKY_ID, hasSky, skyProblems, skyTextOf, skyReads } from './sky.js'
@@ -218,6 +224,11 @@ export { WARP_TEMPLATE, newWarp, warpStepFor, canWarp } from './warp.js'
  *  now, exportbox.js, and a file of 26 or older that has one opens without it: v26to27.) */
 export const BOX_TYPES = Object.freeze(['haze'])
 const isBoxType = t => BOX_TYPES.includes(t)
+/** NOT A SHAPE OF ITS GROUP: a light, a haze box, a section box (version 32) -- no join, no pattern frame, no optics role,
+ *  no group's material over its own. The section box has a material, the cut faces', which the haze box has not: so it is
+ *  not one of BOX_TYPES, whose rule is that they have none. */
+export const notShape = t => t === 'light' || isBoxType(t) || t === 'section'
+const NOT_SHAPE_WORDS = { light: 'light', haze: 'haze box', section: 'section box' }
 const BOX_WORDS = { haze: 'haze box' }
 
 /** The units a scene may be in -- the renderer's own table, so the two cannot disagree. */
@@ -752,8 +763,8 @@ function joinProblems(n) {
     if (n.joinBlend !== undefined && !(Number.isFinite(n.joinBlend) && n.joinBlend >= 0)) p.push(`'${n.id}': joinBlend must be a number >= 0`)
     if (n.joinShape !== undefined && !JOIN_SHAPES.slice(1).includes(n.joinShape))
         p.push(`'${n.id}': joinShape must be one of ${JOIN_SHAPES.slice(1).join(', ')} (smooth is no field)`)
-    if ((n.join !== undefined || n.joinBlend !== undefined || n.joinShape !== undefined) && (n.type === 'light' || isBoxType(n.type)))
-        p.push(`'${n.id}': a ${n.type === 'light' ? 'light' : BOX_WORDS[n.type]} is not one of its group's shapes, so it has no join`)
+    if ((n.join !== undefined || n.joinBlend !== undefined || n.joinShape !== undefined) && notShape(n.type))
+        p.push(`'${n.id}': a ${NOT_SHAPE_WORDS[n.type]} is not one of its group's shapes, so it has no join`)
     return p
 }
 /** How a node joins what is above it in its group: union, subtract or intersect (version 14). Refused
@@ -854,6 +865,7 @@ export function addObject(doc, parentId, { primitive, type, label, material: mat
     if (type === 'light') throw new ModelError('a light is added with addLight')
     if (type === 'export') throw new ModelError('there is no export box any more: File > Export > 3D print... asks what to print')
     if (type === 'haze') throw new ModelError('a haze box is added with addHazeBox')
+    if (type === 'section') throw new ModelError('a section box is added with addSectionBox')
     if (type !== undefined && !NODE_TYPES[type])
         throw new ModelError(`unknown object type '${type}' (a shape is a primitive now: { primitive: '${type}' })`)
     let B = blockId != null ? block(doc, blockId) : null
@@ -1021,7 +1033,7 @@ const checkOwner = (doc, owner, id = owner.id) => {
         return
     }
     const bad = material(doc, owner.id) ? materialProblems(owner) : owner.kind === 'group' ? groupProblems(owner)
-        : owner.type === 'haze' ? hazeProblems(owner) : null
+        : owner.type === 'haze' ? hazeProblems(owner) : owner.type === 'section' ? sectionProblems(owner) : null
     if (bad) { if (bad.length) throw new ModelError(bad) }
     else checkParams(owner)
 }
@@ -1558,7 +1570,7 @@ export function extractAsset(doc, id) {
        Exactly what the group above did: what keeps its own, and a group inside with one of its own, still do. */
     const copy = structuredClone(node)
     const above = materialGroupAbove(doc, id)?.material
-    if (above != null && (node.kind === 'group' ? node.material == null : node.ownMaterial !== true && node.type !== 'light' && !isBoxType(node.type)))
+    if (above != null && (node.kind === 'group' ? node.material == null : node.ownMaterial !== true && !notShape(node.type)))
         copy.material = above
     walkNode(copy, n => {
         if (n.material != null) used.add(n.material)
@@ -2134,7 +2146,7 @@ export function setStraightMaterial(doc, id, on) {
 export const patternIdentity = () => ({ pos: { x: 0, y: 0, z: 0 }, rot: { x: 0, y: 0, z: 0 } })
 /** Whether a node can hold one: an object that wears a material (not a light or a box), or a group -- whose frame is
  *  where its children's material is read when it folds them as one shape (patternOwner), and nothing for a plain one. */
-export const canPattern = n => n?.kind === 'group' || (n?.kind === 'object' && n.type !== 'light' && !isBoxType(n.type))
+export const canPattern = n => n?.kind === 'group' || (n?.kind === 'object' && !notShape(n.type))
 /** Set node `id`'s pattern frame ({ pos, rot }, copied), or take it away (null): the object's own frame again. Having
  *  one or not is the shader's text (a compile); its values after that are a uniform (live). */
 export function setPattern(doc, id, pattern) {
@@ -2363,6 +2375,28 @@ export function addHazeBox(doc, parentId, { id, label, transform, size, ...setti
     if (bad.length) throw new ModelError(bad)
     insert(parent.children, node, index)
     return node
+}
+/** A CROSS-SECTION BOX (section.js, version 32): everything solid inside it cut away, its walls the cut faces in its
+ *  `material` -- the scene's cross-section material when none is given, made (a matte red, SECTION_COLOUR) the first time.
+ *  `size` its edges in its own frame. One a scene. */
+export function addSectionBox(doc, parentId, { id, label, transform, size, material: mat } = {}, index) {
+    const parent = groupOf(doc, parentId)
+    if (sectionNode(doc)) throw new ModelError(`this scene has a section box already ('${sectionNode(doc).id}'): one a scene`)
+    if (mat != null && !material(doc, mat)) throw new ModelError(`no material '${mat}'`)
+    const node = {
+        id: checkNewId(doc, id), kind: 'object', type: 'section', label: label ?? 'section box', enabled: true,
+        transform: structuredClone(transform ?? identity()), material: mat ?? sectionMaterial(doc).id,
+        params: { size: { ...SECTION_PARAMS.size, ...(size || {}) } },
+    }
+    const bad = sectionProblems(node)
+    if (bad.length) throw new ModelError(bad)
+    insert(parent.children, node, index)
+    return node
+}
+/** The scene's cross-section material: the first one labelled so, or one made -- matte, SECTION_COLOUR. */
+export function sectionMaterial(doc) {
+    return doc.materials.find(m => m?.label === SECTION_MATERIAL_LABEL && typeOf(m) === 'surface')
+        ?? addMaterial(doc, { label: SECTION_MATERIAL_LABEL, params: { ...PRESETS.diffuse.params(), baseColor: { ...SECTION_COLOUR } } })
 }
 /** Change a haze box's settings: `patch` over what it has; a setting at its default is dropped. */
 export function setHaze(doc, id, patch) {
@@ -2954,7 +2988,7 @@ export function setMaterial(doc, id, mat) {
  *  as straightMaterial. Kept where no group gives one too, unused until one does -- as the base's join waits. */
 export function setOwnMaterial(doc, id, on) {
     const { node } = must(doc, id)
-    if (node.kind !== 'object' || node.type === 'light' || isBoxType(node.type))
+    if (node.kind !== 'object' || notShape(node.type))
         throw new ModelError(`'${id}' is not a shape; only a shape keeps a material of its own`)
     if (on) node.ownMaterial = true
     else delete node.ownMaterial
@@ -2973,7 +3007,7 @@ export function materialGroupAbove(doc, id) {
 export function wornMaterial(doc, id) {
     const { node } = must(doc, id)
     // a light and a box wear nothing, whatever the group says
-    const shape = node.kind === 'object' && node.type !== 'light' && !isBoxType(node.type)
+    const shape = node.kind === 'object' && !notShape(node.type)
     const g = shape && node.ownMaterial !== true ? materialGroupAbove(doc, id) : null
     return g ? { material: g.material, group: g.id } : { material: node.material ?? null, group: null }
 }
@@ -3009,6 +3043,7 @@ export function toTree(doc, { keepDisabled = false } = {}) {
        transforms above it -- in `root.warps`, for codegen's THE RAY WARPS. One not drawn is taken out of the tree here,
        so nothing else that reads the tree meets it. `chain`: the groups above a node (not the root), outermost first. */
     const warps = []
+    let section = null
     const go = (node, over = null, chain = []) => {
         if (node.enabled === false && !keepDisabled) return null
         const off = n => {
@@ -3038,7 +3073,17 @@ export function toTree(doc, { keepDisabled = false } = {}) {
             return g
         }
         const B = blockOf(doc, node)
-        const worn = over != null && node.ownMaterial !== true && node.type !== 'light' && !isBoxType(node.type) ? over : node.material ?? null
+        /* THE SECTION BOX (version 32, section.js): not in the tree -- it is no shape, and codegen cuts the scene's answer with
+           it once, at the end (codegen.js THE CROSS-SECTION) -- but on the root, as a warp is: its size, its material and the
+           transforms above it (`chain`, outermost first; an array's copies not followed, as a warp's are not). None while it
+           or a group above it is hidden: a scene shown uncut is the text it was. The first one: one a scene. */
+        if (node.type === 'section') {
+            if (!section && node.enabled !== false && chain.every(g => g.enabled !== false))
+                section = { id: node.id, size: structuredClone(node.params?.size ?? SECTION_PARAMS.size), material: node.material ?? null,
+                            chain: [...chain, node].filter(g => g.transform).map(g => ({ id: g.id, transform: structuredClone(g.transform) })) }
+            return null
+        }
+        const worn = over != null && node.ownMaterial !== true && !notShape(node.type) ? over : node.material ?? null
         const n = off({ id: node.id, kind: 'object', type: node.type, material: worn,
                         params: B ? inOrder(B, node.params) : structuredClone(node.params || {}) })
         if (node.transform) n.transform = structuredClone(node.transform)
@@ -3084,6 +3129,7 @@ export function toTree(doc, { keepDisabled = false } = {}) {
     if (skyParamsOf(doc).length) root.skyParams = structuredClone(doc.skyParams)
     if (doc.envImage && root.images?.[doc.envImage]) root.envImage = doc.envImage
     if (warps.length) root.warps = warps
+    if (section) root.section = section
     root.unit = doc.unit ?? 'm'
     // where the scene stops, in that unit (codegen hands it to the renderer); absent is the renderer's default
     if (doc.envRadius !== undefined) root.envRadius = doc.envRadius
@@ -3188,6 +3234,7 @@ export function validate(doc) {
         p.push(...userProblems(n, B))
     }
     let hazeSeen = 0                       // one haze box a scene (version 22)
+    let sectionSeen = 0                    // ...and one section box (version 32)
     const walkCheck = (n, where) => {
         if (!n || typeof n !== 'object') { p.push(`${where}: not a node`); return }
         seeId(n.id, where)
@@ -3225,13 +3272,13 @@ export function validate(doc) {
             if (n.material != null && !doc.materials.some(m => m?.id === n.material))
                 p.push(`'${n.id}': no material '${n.material}'`)
             // true or absent (setOwnMaterial, version 23), and a shape's only
-            if (n.ownMaterial !== undefined && (n.ownMaterial !== true || n.type === 'light' || isBoxType(n.type)))
+            if (n.ownMaterial !== undefined && (n.ownMaterial !== true || notShape(n.type)))
                 p.push(`'${n.id}': ownMaterial is true or absent, and a shape's only`)
             if (!n.params || typeof n.params !== 'object' || Array.isArray(n.params)) p.push(`'${n.id}': params must be an object`)
             else {
                 const bad = Object.keys(n.params).filter(k => !PARAM.test(k) || RESERVED_PARAMS.includes(k))
                 if (bad.length) p.push(`'${n.id}': parameter name(s) not valid in WGSL: ${bad.join(', ')}`)
-                if (n.type === 'light' || isBoxType(n.type)) p.push(...profileProblems(n))
+                if (n.type === 'light' || isBoxType(n.type) || n.type === 'section') p.push(...profileProblems(n))
             }
             if (n.type === 'light') {
                 p.push(...lightProblems(n))
@@ -3240,6 +3287,10 @@ export function validate(doc) {
                 p.push(...hazeProblems(n))
                 if (n.light !== undefined || n.export !== undefined) p.push(`'${n.id}': light or export settings on a haze box`)
                 if (hazeSeen++) p.push(`'${n.id}': a second haze box -- one a scene`)
+            } else if (n.type === 'section') {
+                p.push(...sectionProblems(n))
+                if (n.block !== undefined) p.push(`'${n.id}': a section box has no block`)
+                if (sectionSeen++) p.push(`'${n.id}': a second section box -- one a scene`)
             } else {
                 // version 16: its code and its parameters' schema are its block's, its values its own
                 if (typeof n.block !== 'string') p.push(`'${n.id}': a code node names its block (version 16)`)
@@ -3294,7 +3345,7 @@ function checkTransform(n, p) {
    point in real units (p_local * S_local, MATERIAL_CODE_TEMPLATE), so it would mean something only to the few that do not */
 function patternProblems(n, root) {
     if (root) return ['the root has no pattern frame: it is the world']
-    if (!canPattern(n)) return [`'${n.id}': a ${n.type === 'light' ? 'light' : BOX_WORDS[n.type] ?? n.type} has no material, so no pattern frame`]
+    if (!canPattern(n)) return [`'${n.id}': a ${NOT_SHAPE_WORDS[n.type] ?? n.type} has no pattern frame`]
     const t = n.pattern, p = []
     if (!t || typeof t !== 'object' || Array.isArray(t)) return [`'${n.id}': pattern is { pos, rot }`]
     if (!finite3(t.pos)) p.push(`'${n.id}': pattern.pos must be {x, y, z} numbers`)
@@ -3370,6 +3421,7 @@ export function upgrade(doc) {
     if (d.version === 28) d.version = 29          // nothing to change: pictures are new
     if (d.version === 29) d.version = 30          // nothing to change: ray warps are new
     if (d.version === 30) d = v30to31(d)
+    if (d.version === 31) d.version = 32          // nothing to change: section boxes are new
     return d
 }
 

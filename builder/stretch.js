@@ -20,6 +20,7 @@
 import { PRIMITIVES } from './primitives.js'
 import { LIGHT_SHAPES } from './lights.js'
 import { HAZE_STRETCH } from './hazebox.js'
+import { SECTION_STRETCH } from './section.js'
 import { codeOnly } from './codegen.js'
 import { inRange, tidy } from './pointedit.js'
 
@@ -41,6 +42,7 @@ export function stretchOf(node) {
     if (!node || node.kind !== 'object') return null
     const map = node.type === 'light' ? LIGHT_SHAPES[node.light?.shape]?.stretch
         : node.type === 'haze' ? HAZE_STRETCH
+        : node.type === 'section' ? SECTION_STRETCH
         : typeof node.code === 'string' ? BY_CODE.get(textOf(node.code)) : null
     if (!map) return null
     const out = {}

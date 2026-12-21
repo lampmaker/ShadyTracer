@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 31,
+  "version": 32,
   "title": "Material showcase",
   "nextId": 5,
   "materials": [

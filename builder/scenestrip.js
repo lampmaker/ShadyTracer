@@ -49,7 +49,7 @@ export function sceneCards(project, current) {
         M.walk(s.doc, n => {
             if (n.kind !== 'object') return
             if (n.type === 'light') lights++
-            else if (!M.BOX_TYPES.includes(n.type)) objects++
+            else if (!M.BOX_TYPES.includes(n.type) && n.type !== 'section') objects++
         })
         out.push({ key: s.key, title: s.doc.title, unit: s.doc.unit ?? 'm', objects, lights, here: s.key === current })
     }

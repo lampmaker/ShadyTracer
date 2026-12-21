@@ -329,6 +329,12 @@ export const NODE_TYPES = {
         params: {},
         body: () => '',
     },
+    /** A SECTION BOX (section.js, version 32): never in codegen's tree -- toTree hands it over as the root's `section`,
+     *  which cuts the scene's answer once, at the end of SDF (THE CROSS-SECTION, below). Here so the model knows the type. */
+    section: {
+        params: {},
+        body: () => '',
+    },
     /** Whatever the user typed. `p` is the sample point, `C` the Hit being folded into, and
      *  the node's own parameters are in scope under their bare names. */
     code: {
@@ -1213,6 +1219,37 @@ function emitWarps(e, warps, { uniforms, matConst }) {
     e.raw('}')
 }
 
+/*======================================================================================================================
+  THE CROSS-SECTION (model version 32; builder/section.js says what the box is and why it is not a group less a box). One
+  function, called as the last line of SDF in every copy -- codegen's and the records' walk alike (scenedata.js
+  evaluatorWGSL `section`) -- so the picture, the pick, the optics trace and the bake all see the same cut:
+    d' = max(d, -box)   the scene's distance with the box taken away, box its signed distance (negative inside);
+  where -box wins the box's wall is the surface, in the box's material, its normal by differences (a zero normal: the
+  surface kernel takes three differences of this same SDF). Inside the box the medium is the air's. Its frame is the chain
+  of xf_ uniforms of the box and the groups above it, its size a uniform of its own -- the names an object's would have,
+  so moving or sizing it is a uniform written (demo.js liveValue), never a compile. A scene without one is the text it was.
+======================================================================================================================*/
+export const SECTION_FN = 'sectionCut'
+function emitSection(e, S, { uniforms, matConst }) {
+    const T = g => `UB.${xfName(g.id)}`
+    for (const g of S.chain) uniforms[xfName(g.id)] = { type: 'mat4x4<f32>', def: matrixOf(g.transform) }
+    const size = uniformName(S.id, 'size')
+    uniforms[size] = { type: 'vec3<f32>', def: [S.size.x, S.size.y, S.size.z] }
+    e.raw('')
+    e.raw(`// node ${S.id}: the cross-section box -- everything solid inside it cut away, its walls the cut faces`)
+    e.raw(`fn ${SECTION_FN}(C_in: Hit, p: VEC3) -> Hit {`)
+    e.raw('    var C = C_in;')
+    e.raw('    var q = p;')
+    e.raw('    var s = 1.0;')
+    for (const g of S.chain) e.raw(`    q = xfPoint(q, ${T(g)}); s = s * ${T(g)}[3].w;`)
+    e.raw(`    let b = abs(q) - 0.5 * UB.${size};`)
+    e.raw('    let box = (length(max(b, VEC3(0.0))) + min(max(b.x, max(b.y, b.z)), 0.0)) * s;')
+    e.raw('    if (box < 0.0) { C.a = MAT_AIR; C.insideW = -1.0e7; }      // in the box: nothing, the air')
+    e.raw(`    if (-box > C.s.w) { C.s = VEC4(0.0, 0.0, 0.0, -box); C.m = ${matConst(S.material)}; }`)
+    e.raw('    return C;')
+    e.raw('}')
+}
+
 /* PICKING. A second copy of the scene, for the renderer's pick kernel alone (core/pick.js), that
    says which node a surface belongs to. Every node's block enters a tag -- XF_TAG, one number per
    node, saved on the way in and put back on the way out like XF_M -- and fold(), with the pick
@@ -1247,6 +1284,8 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
     if (Array.isArray(tree))
         tree = { id: 'root', kind: 'group', blend: 0, csg: false,
                  children: tree.filter(n => n.enabled !== false).map(n => ({ kind: 'object', ...n })) }
+    // the cross-section box, when the scene has one shown (model.js toTree, section.js): THE CROSS-SECTION
+    const section = tree.section ?? null
     /* NO scenes/common.js ANY MORE, and so none of its twelve material-override uniforms:
        a builder scene declares exactly the materials it has. */
     const uniforms = {}
@@ -2314,7 +2353,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
         /* the arrays' window (arrays.js), wherever the walk culls and the scene has an array: which arrays are rows or rings
            is in their records, so a copy dragged off its row is a write, not a compile */
         if (plan.arrays > 0 && cull !== false && !pick && !optics && arrayWindow !== false) e.raw(ARRAY_WINDOW_WGSL)
-        for (const l of evaluatorWGSL({ blocks: plan.blocks.length, befores: plan.befores.length, afters: plan.afters.length, subs: plan.subs.length, stack: plan.stack, arrays: plan.arrays, shaped: plan.shaped, wantLocal, keepK, straight, pick, optics, cull,
+        for (const l of evaluatorWGSL({ section: !!section, blocks: plan.blocks.length, befores: plan.befores.length, afters: plan.afters.length, subs: plan.subs.length, stack: plan.stack, arrays: plan.arrays, shaped: plan.shaped, wantLocal, keepK, straight, pick, optics, cull,
             count, recs: 'scnRecs', arrayWindow: arrayWindow !== false })) e.raw(l)
         // the nodes inside compiled subtrees: their values are those subtrees' uniforms, never records (demo.js liveValue)
         const compiledIds = new Set()
@@ -2348,9 +2387,11 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
     for (const c of tree.children || []) top(1, c)
 
     if (culling) e.raw('    if (CULL < abs(C.s.w)) { C.s.w = CULL; }')
+    if (section) e.raw(`    C = ${SECTION_FN}(C, p);          // the cross-section box (THE CROSS-SECTION)`)
     e.raw('    return C;')
     e.raw('}')
     }
+    if (section) emitSection(e, section, { uniforms, matConst })
 
     /* THE RAY WARPS (builder/warp.js, model version 30; the renderer's lib/pathtracer/core/warp.js): only in a scene with
        one, so every other scene is the text it was */

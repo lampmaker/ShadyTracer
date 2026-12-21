@@ -630,6 +630,20 @@ export function installBuilderPanel(table, BUILDER, { onLabel = () => { }, onStr
             return
         }
 
+        /* ---- a section box (section.js, version 32): what its cut faces are made of, where it is, how big. Everything
+                solid inside it is cut away; moving or sizing it is live, its material a compile */
+        if (node.type === 'section') {
+            objectMaterial(folder, doc, node)
+            const l = folder.element?.querySelector?.('.tp-lblv_l')
+            if (l) l.title = 'What the cut faces are made of: where the box\'s walls pass through a solid. Any material of the scene\'s.'
+            transform(folder, node)
+            paramsFolder(folder, node, ['size'], {}, false)
+            folder.addBinding({ note: 'Everything solid inside this box is cut away, and its walls are the cut faces, in its material. '
+                + 'Lights still shine whole. Hide it (the eye in the tree) to see the scene uncut.' },
+                'note', { readonly: true, multiline: true, rows: 3, label: '' })
+            return
+        }
+
         // ---- material: structural
         objectMaterial(folder, doc, node)
 
@@ -2081,7 +2095,8 @@ export function installBuilderPanel(table, BUILDER, { onLabel = () => { }, onStr
        shown and the object's own stays underneath, given back when it is checked or the group's is taken away. Each
        row structural: another material is another number in the shader, or another record. */
     function objectMaterial(folder, doc, node) {
-        const from = M.materialGroupAbove(doc, node.id)
+        // a section box wears its own whatever a group above gives (model.js notShape): no "own material" row
+        const from = M.notShape(node.type) ? null : M.materialGroupAbove(doc, node.id)
         if (from) {
             const O = { own: node.ownMaterial === true }
             const ob = folder.addBinding(O, 'own', { label: 'own material' })
@@ -2243,7 +2258,7 @@ export function installBuilderPanel(table, BUILDER, { onLabel = () => { }, onStr
        combine then reads another uniform) and a slider, live by makeAfter's joinBlend. Nothing at the top
        level, which is always a plain union, nor for a light or an export box, which are not shapes of it. */
     function joinControls(folder, doc, node, parent) {
-        if (!parent || parent === doc.root || node.type === 'light' || node.type === 'export' || node.type === 'haze') return
+        if (!parent || parent === doc.root || node.type === 'light' || node.type === 'export' || node.type === 'haze' || node.type === 'section') return
         const base = shapesOf(parent)[0] === node
         const again = () => setTimeout(() => { if (shownId === node.id) show(node.id) })
         const J = { join: node.join ?? 'union' }

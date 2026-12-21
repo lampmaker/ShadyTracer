@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 31,
+  "version": 32,
   "title": "Builder demo",
   "nextId": 15,
   "unit": "m",

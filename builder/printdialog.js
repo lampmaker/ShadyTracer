@@ -37,7 +37,7 @@ export function openPrintDialog({ doc, selected = null, boxes = null, estimate =
     close()
     const d0 = doc()
     const node = selected != null ? findNode(d0.root, selected) : null
-    const canObject = !!node && node !== d0.root && !(node.kind === 'object' && (node.type === 'light' || node.type === 'haze'))
+    const canObject = !!node && node !== d0.root && !(node.kind === 'object' && (node.type === 'light' || node.type === 'haze' || node.type === 'section'))
     const unit = d0.unit ?? 'm'
     const R = remembered()
     const S = {
