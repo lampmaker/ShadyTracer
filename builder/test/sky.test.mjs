@@ -98,12 +98,12 @@ const fnText = (text, name) => { const i = text.indexOf(`fn ${name}(`); return i
     ok('a node called sky is still a node (the block\'s lines are #sky\'s)', M.parse(M.serialize(named)).root.children[0].id === 'sky' && M.SKY_ID === '#sky')
     ok('toTree hands the code to codegen', M.toTree(d).sky === M.STARS_TEMPLATE && M.toTree(scene()).sky === '')
 
-    ok('the model is version 31', M.VERSION === 31)
+    ok('the model is version 31 or later (32: the section box)', M.VERSION >= 31)
     const old = { ...JSON.parse(M.serialize(scene())), version: 30,
         environment: { envMode: 0, sunIlluminance: 100000, skyIlluminance: 15000, skyCodeIlluminance: 5000, uSunElevation: 30 } }
     const up = M.parse(JSON.stringify(old))
     ok('a file of 30: the sun at the ground becomes the sun above the air, 1.28 times; the sky\'s setting goes',
-        up.version === 31 && up.environment.sunOutside === 128000 && !('sunIlluminance' in up.environment)
+        up.version === M.VERSION && up.environment.sunOutside === 128000 && !('sunIlluminance' in up.environment)
         && !('skyIlluminance' in up.environment) && !('skyCodeIlluminance' in up.environment) && up.environment.uSunElevation === 30)
     ok('...and a file of 30 with no environment reads as it was', M.parse(JSON.stringify({ ...old, environment: undefined })).environment === undefined)
     throws('a 31 file\'s environment with a retired setting is refused, by name', () => M.parse(JSON.stringify({ ...old, version: 31 })), /sunIlluminance/)

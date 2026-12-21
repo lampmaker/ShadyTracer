@@ -78,6 +78,18 @@ subtract e  round 0.5
 The letters are the children in order, as the tree labels them. A line ends with its own blend (`blend 0.02`), the
 same in a shape (`round 0.5`, `chamfer 0.5`), or a shape alone at the group's blend (`round`).
 
+## Cutting the scene open
+
+**+**, *Section box*, adds a box that cuts the scene open: everything solid inside it is taken away, and where its
+walls pass through a solid they are that solid's new face, in the box's material -- a matte red, *cross-section*, made
+the first time; choose any other in its Properties. A new box cuts away the half of the scene on its +x side. Move,
+turn and stretch it like any object (the Transform gizmo's cubes change its `size`): that is instant, no compile.
+Hide it with the eye to see the scene whole again. One a scene.
+
+Each object is cut where it is, so an LED inside its dome, or a lens in its holder, stays itself and shows its own cut
+face. Doing the same by hand, a group of everything less a box, would make all of it one shape and the LED would vanish
+into the dome. Lights are cut too, but they still shine from their whole face, so the lighting is the lamp's as it is.
+
 ## Hiding, locking, copying
 
 - **The eye** hides a row. Normally hiding recompiles the scene without it. Turn on *instant hide / show* in the

@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 31,
+  "version": 32,
   "title": "Lighting a room",
   "nextId": 20,
   "unit": "m",

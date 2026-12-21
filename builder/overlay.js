@@ -375,7 +375,8 @@ export function installSelectionOverlay({ stage, canvas, RT, BUILDER, onPick = (
 
         /* A HAZE BOX HAS A BOX, unlike every other object (NO BOX above): it is known exactly and draws nothing in the
            picture -- the dust shows only where light crosses it -- so its outline is the only way to see it (hazebox.js) */
-        if (geo.node.type === 'haze') {
+        // ...and a section box's (section.js): what it cuts away is drawn as nothing, so its outline is where it is
+        if (geo.node.type === 'haze' || geo.node.type === 'section') {
             const C = boxCorners(BUILDER.doc, geo.node.id)
             g.beginPath()
             g.strokeStyle = COLOR.box

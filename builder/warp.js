@@ -41,7 +41,7 @@ export const WARP_TEMPLATE = [
 export const WARP_NAMES = 'p, world, dist, ds, pathLength, bounces, isPhoton and its parameters; it sets dir, pos, posWorld, dirWorld, tint, glow and calls stop(), rand()'
 
 /** Whether a node can carry a warp: an object with code -- not a light, nor a haze box. */
-export const canWarp = n => n?.kind === 'object' && n.type !== 'light' && n.type !== 'haze'
+export const canWarp = n => n?.kind === 'object' && n.type !== 'light' && n.type !== 'haze' && n.type !== 'section'
 
 /** A warp's step to start with, in the scene's unit: about a fiftieth of the object's estimated size, so a ray crosses it
  *  in some fifty steps; `size` null or not positive (nothing known) is a twentieth of a unit. */

@@ -672,7 +672,7 @@ function pathTo(root, target) {
 // that folds -- every one sets the frame it folds in -- and XF_M, XF_S are put back to the identity at the end, as the
 // last block's leave() left them.
 //======================================================================================================================
-export function evaluatorWGSL({ blocks, befores = 0, afters = 0, subs, stack, arrays = 0, shaped = false, wantLocal = false, keepK = false, straight = false, pick = false, optics = false, cull = true, count = false, recs = 'sceneData', arrayWindow = true }) {
+export function evaluatorWGSL({ section = false, blocks, befores = 0, afters = 0, subs, stack, arrays = 0, shaped = false, wantLocal = false, keepK = false, straight = false, pick = false, optics = false, cull = true, count = false, recs = 'sceneData', arrayWindow = true }) {
     const L = []
     const w = s => L.push(s)
     const culling = cull && !pick && !optics
@@ -978,6 +978,8 @@ export function evaluatorWGSL({ blocks, befores = 0, afters = 0, subs, stack, ar
     w('    }')
     w('    XF_M = mat3x3<f32>(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0); XF_S = 1.0;')
     if (culling) w('    if (CULL < abs(C.s.w)) { C.s.w = CULL; }')
+    // the cross-section box, last, as codegen's own SDF ends (codegen.js THE CROSS-SECTION)
+    if (section) w('    C = sectionCut(C, r.pos);')
     w('    return C;')
     w('}')
     return L

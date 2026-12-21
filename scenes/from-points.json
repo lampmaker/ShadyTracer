@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 31,
+  "version": 32,
   "title": "From points",
   "nextId": 16,
   "unit": "mm",
