@@ -19,7 +19,8 @@
 //   - a reload: the same scenes, the scene worked on, the camera; a library item being edited, reopened, the cards waiting
 //   - a second tab: its own copy, made on its first edit and not over the first tab's
 //   - the Project panel: which project is here and which elsewhere, rename, duplicate, download, open, delete asking, new,
-//     import; this project's scenes opened from it, an example added
+//     import; this project's scenes opened from it, an example added; a scene copied to another project by its ⋯ and
+//     moved there by a drop with Shift (0.next), not to one another tab has, the last one not moved
 // What any of it looks like on the user's screen is the user's to judge.
 //
 // OPTIONAL, AND LOUD ABOUT IT, as lib/shell/test/example.check.mjs is: it needs Playwright's Chromium.
@@ -523,6 +524,49 @@ r = await p.evaluate(() => ({ info: CHECK.SESSION.info(), title: CHECK.BUILDER.d
 ok('Import from file…, a project file: a project of its own, opened', r.info.name === 'filed' && r.title === 'From a file', JSON.stringify(r))
 await p.waitForTimeout(300)
 ok('...the line over the tree names it', /filed/.test(await line()))
+
+// SCENES TO ANOTHER PROJECT (0.next): a card's ⋯ › Copy to project ▸, a card dropped on a project (Shift moves)
+await p.evaluate(() => CHECK.tree.sceneOps.add()); await settle(p)
+await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(300)
+const ids = await p.evaluate(async () => Object.fromEntries((await CHECK.SESSION.list()).map(m => [m.name, m.id])))
+const scenesOf = id => p.evaluate(async id => (await CHECK.store.read(id)).workspace.project.scenes.map(s => s.doc.title), id)
+const cardKey = t => p.evaluate(t => CHECK.BUILDER.project.scenes.find(s => s.doc.title === t)?.key, t)
+const lampBefore = await scenesOf(ids['Lamp B'])
+const hereBefore = await titles()
+let k = await cardKey('From a file')
+await p.hover(`#pv .shell-pv-card[data-key="${k}"]`)
+await p.click(`#pv .shell-pv-card[data-key="${k}"] .shell-pv-more`)
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("Copy to project"))', 'mouseup')
+r = await p.$$eval('.shell-dropdown', ds => [...ds.at(-1).querySelectorAll('.shell-item')].map(x => [x.querySelector('.shell-label').textContent, !x.classList.contains('off')]))
+ok('Copy to project ▸: the other projects, one another tab has greyed, not this one',
+   r.some(([l, on]) => l === 'Lamp B' && on) && r.some(([l, on]) => l === 'My project (copy)' && !on) && !r.some(([l]) => l === 'filed'), JSON.stringify(r))
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("Lamp B"))', 'mouseup')
+await p.waitForFunction(async ([id, n]) => (await CHECK.store.read(id)).workspace.project.scenes.length > n, [ids['Lamp B'], lampBefore.length], { timeout: 4000 }).catch(() => { })
+r = { lamp: await scenesOf(ids['Lamp B']), here: await titles(), info: await p.evaluate(() => CHECK.SESSION.info().name) }
+ok('...a copy at the end of that project, this one unchanged and still the one open here',
+   JSON.stringify(r.lamp) === JSON.stringify([...lampBefore, 'From a file']) && JSON.stringify(r.here) === JSON.stringify(hereBefore) && r.info === 'filed', JSON.stringify(r))
+// dropped on a project: Shift moves
+const drop = (key, id, shiftKey) => p.evaluate(([key, id, shiftKey]) => {
+    const dt = new DataTransfer(); dt.setData('application/x-shady-scene', key)
+    const row = document.querySelector(`#pv .shell-proj-row[data-id="${id}"]`)
+    for (const type of ['dragover', 'drop']) row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, shiftKey }))
+}, [key, id, shiftKey])
+await drop(k, ids['My project (copy)'], true); await p.waitForTimeout(300)
+ok('a card dropped on a project another tab has: refused, nothing moved', JSON.stringify(await titles()) === JSON.stringify(hereBefore))
+await drop(k, ids['Lamp B'], true)
+await p.waitForFunction(t => !CHECK.BUILDER.project.scenes.some(s => s.doc.title === t), 'From a file', { timeout: 4000 }).catch(() => { })
+r = { lamp: await scenesOf(ids['Lamp B']), here: await titles() }
+ok('...on another with Shift: moved -- into it (its title numbered) and out of this one',
+   JSON.stringify(r.lamp) === JSON.stringify([...lampBefore, 'From a file', 'From a file 2']) && JSON.stringify(r.here) === JSON.stringify(hereBefore.filter(t => t !== 'From a file')), JSON.stringify(r))
+await p.evaluate(() => CHECK.BUILDER.undo())
+ok('...Ctrl+Z puts it back here, the copy there staying', JSON.stringify(await titles()) === JSON.stringify(hereBefore) && (await scenesOf(ids['Lamp B'])).length === lampBefore.length + 2)
+await p.evaluate(() => CHECK.tree.sceneOps.remove(CHECK.BUILDER.project.scenes.find(s => s.doc.title === 'From a file').key)); await settle(p)
+k = await cardKey('New scene')
+await p.hover(`#pv .shell-pv-card[data-key="${k}"]`)
+await p.click(`#pv .shell-pv-card[data-key="${k}"] .shell-pv-more`)
+r = await p.$$eval('.shell-dropdown .shell-item', e => e.filter(x => x.querySelector('.shell-label')?.textContent === 'Move to project').map(x => x.classList.contains('off')))
+ok('...the last scene: Move to project greyed', r.length === 1 && r[0], JSON.stringify(r))
+await p.keyboard.press('Escape')
 
 ok('no page errors', errs.length === 0, errs.join('\n      '))
 await b.close()

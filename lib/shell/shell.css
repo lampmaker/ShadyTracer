@@ -427,6 +427,7 @@ a.shell-menu { text-decoration: none; cursor: pointer; }
 .shell-pv-side .shell-proj-list { flex: 1; padding: 0 4px; }
 .shell-pv-side .shell-proj-row { padding: 6px 6px 6px 10px; border-bottom: 0; border-radius: 5px; cursor: pointer; position: relative; }
 .shell-pv-side .shell-proj-row.here { box-shadow: inset 3px 0 0 var(--sh-accent); }
+.shell-pv-side .shell-proj-row.droptarget { box-shadow: inset 0 0 0 2px #199e70; background: rgba(25, 158, 112, 0.12); }
 .shell-pv-side .shell-proj-name { font-size: 12.5px; }
 .shell-pv-more { opacity: 0; }
 .shell-proj-row:hover .shell-pv-more, .shell-pv-card:hover .shell-pv-more { opacity: 1; }
