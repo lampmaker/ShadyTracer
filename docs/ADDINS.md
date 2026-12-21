@@ -93,6 +93,8 @@ export async function start(st) {     // once the page is up
 | `st.builder.doc`, `st.builder.model`, `st.builder.nodeOfTag(tag)` | the document, the model's functions, and a node by its optics or pick tag |
 | `st.rt`, `st.optics` | from `start()`: the renderer (`lib/pathtracer/README.md`) and the optics page |
 | `st.importCore(path)` | a module of the page by its path from `app.html` (`'lib/pathtracer/optics/illum.js'`): the same instance the page runs, from wherever the add-in is served |
+| `st.scene.get(fallback) / set(value) / remove()` | from `start()`: the add-in's own data in the scene shown, saved with it (see below) |
+| `st.scene.title`, `st.scene.onShown(fn)` | the title of the scene shown, and a call each time another scene is shown, to read its data again. `onShown` returns the undo |
 | `st.storage.get / set / remove` | JSON in this browser, under the add-in's id; storing nothing is not an error |
 | `st.log`, `st.warn` | the console, marked with the add-in's id |
 | `st.unstable` | the page's own objects, as the console has them: `SHELL`, `PARAMS`, `RT`, `BUILDER`, `OPTICS`, `gpu`, `Q`, `TIMELINE`, `SCRIPT`, `MEASURE`, `LIBRARY`, `HELP` |
@@ -101,12 +103,27 @@ export async function start(st) {     // once the page is up
 breaks it raises `api`. `st.unstable` is all of the page, and there is no promise that any name in it is still there
 next version.
 
-If `st.rt`, `st.builder`, `st.optics` or `st.script` is read during `register()`, it throws and says so.
+If `st.rt`, `st.builder`, `st.optics` or `st.script` is read during `register()`, or `st.scene` is called then, it
+throws and says so.
+
+## Data in the scene, or in the browser
+
+**`st.scene`** keeps the add-in's data in the scene's file, under `addins.<id>`. It goes wherever the scene goes: a
+saved project, an exported scene, a copy of the scene. Use it for anything about one scene, such as the settings an
+optimiser works on, which name that scene's nodes (`scene/n11/focal`).
+
+- The value must be plain JSON: `null`, true or false, finite numbers, text, lists and plain objects. It can be at
+  most 256 K characters as JSON. Anything else is refused with a message saying where.
+- `set` is not an undo step. Undoing an edit of the scene leaves it as it is.
+- It belongs to the scene that is **shown**. While another scene compiles, the data still belongs to the last one.
+  Read it again in `onShown`.
+- The page never reads it. An add-in that is not loaded leaves its data in the scene untouched. A page from before
+  this existed (0.88.0) carries it along unread too.
+
+**`st.storage`** keeps data in this browser, for every scene: an add-in's own preferences.
 
 ## Not there yet
 
-- **An add-in's own data in a scene or project file.** That is a change to the file format. Until it exists, keep
-  data in `st.storage` or in a file the user saves (`st.script.files.save`).
 - **New shapes in the builder's + menu.** Its menu is built when `builder/tree.js` loads. An add-in can put a node
   in the scene with `st.builder.edit` and `model.addObject(doc, parent, { code, params })`: any shape is code.
 - **Unloading.** A module cannot be taken out of a page. Removing an add-in from your list takes effect at the next

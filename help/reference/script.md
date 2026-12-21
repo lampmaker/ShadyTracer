@@ -225,9 +225,9 @@ The EV the Darkroom's meter reads off the picture: what to give `look: { ev }`.
 
 The analysis traces rays from every light in the scene, each to its end, and books every lumen: escaped, absorbed by each object, caught by a detector, or lost. It runs exactly as ▶ Run in the Analysis pane does, and the pane and every chart show a script's run. **Every number is a mean over batches, with its standard error (`se`) from their spread**: a run is at least 4 batches of at most 250 000 rays. Four times the rays halves the errors. Two settings compared by their numbers differ only where the difference is larger than the errors. The haze box's dust is not traced here (`a.note` says so). An analysis is refused while the pane's Live is on.
 
-### `await optics.run({ rays, from, axis, flip, dG, dC })`
+### `await optics.run({ rays, from, axis, flip, dG, dC }, { seed })`
 
-Run it, with any setup given first (the rest as the pane has it).
+Run it, with any setup given first (the rest as the pane has it). `seed`, a whole number: this run's rays are drawn from it, the same rays every run given the same seed, so two settings compared on one seed differ by the settings and not by the draw -- what an optimiser needs. Without it every run draws fresh rays, as ▶ Run does.
 
 Gives: the analysis, a
 

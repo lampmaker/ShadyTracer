@@ -2839,6 +2839,74 @@ export function setScript(doc, text) {
 }
 
 /*======================================================================================================================
+  AN ADD-IN'S OWN DATA IN THE SCENE (0.next; lib/addins/api.js st.scene, docs/ADDINS.md). The user, 2026-12-21, of an
+  optimiser add-in: "kan de scene ook alle optimizer parameters etc opslaan?" -- its properties, targets and settings
+  are about this scene's nodes ('scene/n11/focal' names a node id, unique only within its document, as a script's do),
+  so they belong in the scene's file, where they travel with it, and not in one browser's storage.
+
+  `doc.addins`, { <add-in id>: data }, absent when no add-in keeps anything. Each add-in's data is plain JSON -- null,
+  true/false, finite numbers, text, lists and plain objects -- of at most ADDIN_DATA_MAX characters as JSON. The page
+  never reads it: it is the add-in's, and an add-in that is not loaded leaves its data where it is.
+
+  NOT AN UNDO STEP, as the script is not (project.js OUTSIDE_HISTORY): an add-in keeps its state as it changes (a row
+  added, a run's result), and an undo of an edit of the scene's must not take that back. SAVED as an edit is (demo.js
+  keepAddinData).
+
+  No version change, as the script's, the view's and the timeline's: parse() keeps a key it does not know, so a
+  builder that predates this carries an add-in's data along unread (read in code: parse() validates and returns the
+  document it was given, and validate() names no list of allowed keys). A version change would have made 0.88.0
+  refuse every scene saved by a page that has this, whether an add-in kept anything in it or not.
+======================================================================================================================*/
+/** The most an add-in keeps in one scene, in characters of JSON: a fence against a scene file grown by mistake (a
+ *  run's every hit kept), not a size settings come near (an optimiser's setup is a few kB). */
+export const ADDIN_DATA_MAX = 256 * 1024
+/** An add-in's id, as the loader's ID_RE (lib/addins/loader.js; its test holds the two the same). */
+export const ADDIN_ID = /^[a-z][a-z0-9-]{0,39}$/
+/* plain JSON: what JSON.parse(JSON.stringify(v)) gives back as it was, and nothing a file cannot hold */
+function jsonProblems(v, at, depth = 0) {
+    if (depth > 64) return [`${at}: nested deeper than 64`]
+    if (v === null || typeof v === 'boolean' || typeof v === 'string') return []
+    if (typeof v === 'number') return Number.isFinite(v) ? [] : [`${at}: ${v} is not a number JSON can hold`]
+    if (Array.isArray(v)) return v.flatMap((x, i) => jsonProblems(x, `${at}[${i}]`, depth + 1))
+    if (typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype)
+        return Object.entries(v).flatMap(([k, x]) => jsonProblems(x, `${at}.${k}`, depth + 1))
+    return [`${at}: ${v === undefined ? 'undefined' : typeof v === 'object' ? 'an object that is not plain data' : `a ${typeof v}`} is not JSON`]
+}
+function addinDataProblems(id, v) {
+    if (!ADDIN_ID.test(id)) return [`addins.${id}: '${id}' is not an add-in's id (lower case letters, digits and -, a letter first)`]
+    const p = jsonProblems(v, `addins.${id}`)
+    if (p.length) return p
+    const n = JSON.stringify(v).length
+    return n > ADDIN_DATA_MAX ? [`addins.${id} is ${n} characters of JSON, more than ${ADDIN_DATA_MAX}`] : []
+}
+function addinsProblems(a) {
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return ['addins must be an object: { <add-in id>: its data }']
+    return Object.entries(a).flatMap(([id, v]) => addinDataProblems(id, v))
+}
+/** What add-in `id` keeps in the scene, a copy; `fallback` when it keeps nothing. */
+export function sceneAddinDataOf(doc, id, fallback = null) {
+    const a = doc?.addins
+    return a && Object.hasOwn(a, id) ? structuredClone(a[id]) : fallback
+}
+/** Keep `value` as add-in `id`'s data in the scene, a copy; null or undefined takes it away (and `addins` with its
+ *  last). Checked first: a refusal changes nothing. */
+export function setAddinData(doc, id, value) {
+    if (value === undefined || value === null) {
+        if (!ADDIN_ID.test(id)) throw new ModelError(addinDataProblems(id, null))
+        if (doc.addins && Object.hasOwn(doc.addins, id)) {
+            const { [id]: _, ...rest } = doc.addins
+            if (Object.keys(rest).length) doc.addins = rest
+            else delete doc.addins
+        }
+        return doc
+    }
+    const bad = addinDataProblems(id, value)
+    if (bad.length) throw new ModelError(bad)
+    doc.addins = { ...(doc.addins ?? {}), [id]: structuredClone(value) }
+    return doc
+}
+
+/*======================================================================================================================
   THE SCENE'S SURFACE TOLERANCE (0.66.0): how close a ray must come to a surface to have hit it, in the scene's unit,
   0 or absent the renderer's automatic one (a share of the scene's size: lib/pathtracer/core/photometry.js autoEps).
   It was a renderer setting in metres, one for every scene: a value typed for a 25 cm optic was the one a 4 m room, an
@@ -3160,6 +3228,7 @@ export function validate(doc) {
     if (doc.view !== undefined) p.push(...viewProblems(doc.view))
     if (doc.timeline !== undefined) p.push(...timelineProblems(doc.timeline))
     if (doc.script !== undefined) p.push(...scriptProblems(doc.script))
+    if (doc.addins !== undefined) p.push(...addinsProblems(doc.addins))
     if (doc.tolerance !== undefined) p.push(...toleranceProblems(doc.tolerance))
     if (doc.liveVisibility !== undefined && typeof doc.liveVisibility !== 'boolean') p.push('liveVisibility must be true or false')
     if (doc.features !== undefined) p.push(...featureProblems(doc.features))
