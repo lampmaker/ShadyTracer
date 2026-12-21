@@ -46,7 +46,7 @@ import { hasSlots, slotOf, colourSlot, slotKey, attachImages, envPictureOf } fro
 import { IMAGES_WGSL, IMAGE_RESOURCE, IMAGE_TYPE, packImages, slotMatrix } from '../lib/pathtracer/core/images.js'
 import { hasFace, lightOf, lightRGBObject, beamOf, arraysOf, copyCount, arrayedLightProblem } from './lights.js'
 import { copyPattern, codeOf, contentKey, ARRAY_WINDOW_WGSL } from './arrays.js'
-import { sceneExtent } from './bounds.js'
+import { sceneExtent, estimateBox } from './bounds.js'
 import { SCENE_PRELUDE } from '../lib/pathtracer/core/scene_api.js'
 import { NO_LIGHT_FACES } from '../lib/pathtracer/core/uniforms.schema.js'
 import { LIGHT_BEAM_LINES } from '../lib/pathtracer/core/tracebasics.js'
@@ -1040,7 +1040,26 @@ export function generate(tree, opts = {}) {
     opticsPicked.tags.forEach((id, k) => { if (roleIds.has(id)) (k + 1 < OPT_TAG_LIMIT ? detectorTags : tooFar).push(k + 1) })
     const opticsProblem = tooFar.length ? `${tooFar.length} detector(s) or limiter(s) past the ${OPT_TAG_LIMIT - 1}th object the optics trace can tell apart: move them up the tree` : null
     if (opticsProblem) console.warn(`[codegen] ${opticsProblem}`)
+    /* ...AND HOW FAR OUT THEY REACH (0.next), in scene units: the farthest corner from the origin of any of their estimated
+       boxes (bounds.js estimateBox: a guess from their sizes, not a measurement). A ray outside the scene's radius and
+       heading out is called escaped by the march (wavefront.js LEFT THE SCENE) and never meets anything again, so a
+       limiter or a detector past the radius stopped nothing: every ray went through it as if it were not there (the
+       user, 2026-12-21). The optics trace marches to this reach at least (optics/index.js uniforms); the picture keeps
+       the radius it has, as it does not draw a limiter. */
+    let opticsReach = 0
+    if (roleIds.size && !Array.isArray(tree)) {
+        const visit = n => {
+            if (n?.kind === 'object' && roleIds.has(n.id) && n.enabled !== false) {
+                const b = estimateBox(tree, n)
+                if (b) for (const x of [b.lo[0], b.hi[0]]) for (const y of [b.lo[1], b.hi[1]]) for (const z of [b.lo[2], b.hi[2]])
+                    opticsReach = Math.max(opticsReach, Math.hypot(x, y, z))
+            }
+            for (const c of n?.children || []) visit(c)
+        }
+        visit(tree)
+    }
     const result = { ...out, carryUniforms: false, pickWgsl: picked.wgsl, tags: picked.tags, detectors, detectorTags, passes, extent,
+                     ...(opticsReach > 0 && Number.isFinite(opticsReach) ? { opticsReach } : {}),
                      opticsWgsl: optics.wgsl, opticsPickWgsl: opticsPicked.wgsl, opticsTags: opticsPicked.tags,
                      ...(opticsProblem ? { opticsProblem } : {}) }
     /* THE SCENE AS DATA (opts.data): every copy reads the one buffer (the records are the same; the copies differ in
@@ -1848,6 +1867,8 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
         for (const c of shapesOf(g)) if (c.joinBlend != null) uniforms[joinBlendName(c.id)] = { type: 'f32', def: c.joinBlend }
         line(d, `var k_${g.id} = VEC4(0.0, 0.0, 1.0, 1.0e7);`)
         line(d, `var km_${g.id} = MAT_AIR;`)
+        // the pick's: which shape's capture the group's surface is (scene_api.js tagChildIn), as km is its material
+        if (pick) line(d, `var kt_${g.id} = vec4<u32>(XF_TAG, bitcast<u32>(3.0e38), XF_COPY, XF_COPIES);`)
         /* the top of a CSG chain with a relief in it (reliefChain): XF_RL collects the steepest relief folded in below
            (foldRelief), the result is divided by it once, and it is put back for a chain this one is inside */
         if (reliefTops.has(g.id)) line(d, `let xfrl_${g.id} = XF_RL; XF_RL = 1.0;`)
@@ -1856,13 +1877,14 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
     }
     const combineShapes = (d, g, copies = false) => {
         const shape = shapesOf(g)
-        const k = `k_${g.id}`, km = `km_${g.id}`, first = `first_${g.id}`
+        const k = `k_${g.id}`, km = `km_${g.id}`, kt = `kt_${g.id}`, first = `first_${g.id}`
         const blendOf = c => `UB.${c.joinBlend != null ? joinBlendName(c.id) : blendName(g.id)}`
         const combine = (dd, c) => {
             /* the material of whichever shape makes the surface there, by the same test the join's csg* function
                picks its side by: a union's nearer, an intersection's farther, a subtraction's cutter where -C.s
                is the farther. Before 0.57.2 only a union switched, so a subtraction's carved walls kept the base's
                material (the die's pips in combining-shapes came out white). Hard at the middle of a blend. */
+            if (pick) line(dd, `${kt} = select(${kt}, ktc_${c.id}, ${MAT_WINS[joinOf(c)](k)});`)
             line(dd, `${km} = select(${km}, C.m, ${MAT_WINS[joinOf(c)](k)});`)
             line(dd, `${k} = ${joinFn(c)}(${k}, C.s, ${blendOf(c)});`)
         }
@@ -1870,10 +1892,13 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
             // live: the whole child skipped when hidden -- absent, not an empty shape (see emitScene)
             line(d, liveVisibility ? `if (${visDecl(c)}) {` : '{')
             line(d + 1, 'var C = emptyHit(r);     // this child alone')
+            if (pick) line(d + 1, `let ktm_${c.id} = tagChildIn();     // ...and its capture`)
             if (wantLocal) line(d + 1, 'XF_SUB += 1u;')
             emitNode(d + 1, c)
             if (wantLocal) line(d + 1, 'XF_SUB -= 1u;')
+            if (pick) line(d + 1, `let ktc_${c.id} = tagChildOut(ktm_${c.id});`)
             if (liveVisibility || copies) {
+                if (pick) line(d + 1, `if (${first}) { ${kt} = ktc_${c.id}; }`)
                 line(d + 1, `if (${first}) { ${k} = C.s; ${km} = C.m; ${first} = false; } else {`)
                 /* THE BASE'S else IS NEVER TAKEN in a group: first is still true when the first child comes. Written
                    with the join of the child after it, so a version 10 group -- whose op was every child's -- keeps
@@ -1883,6 +1908,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
                 combine(d + 2, copies && i === 0 ? { ...c, join: 'union', joinBlend: undefined, joinShape: undefined } : i === 0 && shape[1] ? { ...c, join: shape[1].join } : c)
                 line(d + 1, '}')
             } else if (i === 0) {
+                if (pick) line(d + 1, `${kt} = ktc_${c.id};`)
                 line(d + 1, `${k} = C.s; ${km} = C.m;`)
             } else combine(d + 1, c)
             line(d, '}')
@@ -1894,6 +1920,10 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
            BEFORE leaving the group's frame, so a local point recorded for it is the group's -- or its pattern frame's */
         const pat = patterned(g, { wantLocal }) && isCsg(g)
         if (pat) { patDecl(g); patIn(d, g) }
+        /* the pick's: folded as the shape it is, where it is exactly one (scene_api.js tagGroupWho), its frames' tag put
+           back after */
+        const kt = `kt_${g.id}`, folded = !reliefTops.has(g.id) ? `${k}.w` : `${k}.w / ${hasCode(g) || codeAbove.has(g.id) ? 'XF_RL' : 'select(XF_RL, 1.0, NORMAL_LOOK)'}`
+        if (pick) line(d, `let ktx_${g.id} = vec3<u32>(XF_TAG, XF_COPY, XF_COPIES); if (tagGroupWho(${kt}, ${folded})) { XF_TAG = ${kt}.x; XF_COPY = ${kt}.z; XF_COPIES = ${kt}.w; }`)
         if (!reliefTops.has(g.id)) line(d, `C = fold(C, ${k}, ${km});`)
         else {
             /* ...undivided in a normal's look (scene_api.js NORMAL_LOOK): the normal reads the direction alone, and the
@@ -1903,6 +1933,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
             line(d, `C = fold(C, VEC4(${k}.xyz, ${k}.w / ${rl}), ${km});`)
             line(d, `XF_RL = xfrl_${g.id};`)
         }
+        if (pick) line(d, `XF_TAG = ktx_${g.id}.x; XF_COPY = ktx_${g.id}.y; XF_COPIES = ktx_${g.id}.z;`)
         if (pat) patOut(d, g)
         // ...and then its lights, into the same C the combine went into, in this group's frame
         for (const n of hoistedAt.get(g.id) || []) emitHoisted(d, n)
