@@ -698,7 +698,9 @@ export function evaluatorWGSL({ blocks, befores = 0, afters = 0, subs, stack, ar
         w('/* A CSG group open on the way down (or an after group: its own Hit, with no combine): its combined shape so far,')
         w('   and the Hit it will fold into (the scene\'s, or an enclosing group\'s private one), kept as the parts a fold')
         w('   changes -- the ray is the same for all of them */')
-        w(`struct ScnFrame { k: VEC4, km: u32, first: u32, at: u32, hs: VEC4, hm: u32, ha: u32, hw: f32 }`)
+        w(`struct ScnFrame { k: VEC4, km: u32, first: u32, at: u32, hs: VEC4, hm: u32, ha: u32, hw: f32${pick ? ', kt: vec4<u32>, ht: vec4<u32>' : ''} }`)
+        if (pick) w('/* ...and the pick\'s: kt the capture of the shape that makes its surface so far, ht the scene\'s capture it put aside')
+        if (pick) w('   (scene_api.js tagChildIn: a CSG group\'s shapes capture apart, as codegen combineShapes) */')
     }
     if (arrays > 0) {
         w('/* An array or a before group open on the way down: the base frame it was entered in, its record, and which copy')
@@ -762,11 +764,20 @@ export function evaluatorWGSL({ blocks, befores = 0, afters = 0, subs, stack, ar
     w('        let flags = scnU(v0.w);')
     w('        let v1 = scnRec(i + 1u);')
     w(`        if ((flags & ${FLAG.VISIBLE}u) == 0u) { i = scnU(v1.x); continue; }`)
+    /* THE PICK'S CAPTURE AT A JOIN: the shape's own (tagChildOut), kept where it makes the surface -- the material's test,
+       by op -- and a fresh one for the next shape, entered under the group's tag (its record's, as END reads it) */
+    const joinTag = () => {
+        w('            let ktc = tagChildOut(top.ht);')
+        w('            if (top.first != 0u) { top.kt = ktc; }')
+        w('            else { top.kt = select(top.kt, ktc, select(select(C.s.w > top.k.w, -C.s.w > top.k.w, op == 1u), C.s.w < top.k.w, op == 0u)); }')
+        w('            XF_TAG = scnU(scnRec(top.at + 1u).z); top.ht = tagChildIn();')
+    }
     if (stack > 0) {
         w(`        if (kind == ${KIND.JOIN}u) {`)
         w('            // this shape into its group\'s: the first shown is the base, each after it joins by its op and blend')
         if (!shaped) {
             w('            let op = scnU(v0.y);')
+            if (pick) joinTag()
             w('            if (top.first != 0u) { top.k = C.s; top.km = C.m; top.first = 0u; }')
             w('            else if (op == 0u) { top.km = select(top.km, C.m, C.s.w < top.k.w); top.k = csgUnion(top.k, C.s, v1.w); }')
             w('            else if (op == 1u) { top.km = select(top.km, C.m, -C.s.w > top.k.w); top.k = csgSubtract(top.k, C.s, v1.w); }')
@@ -775,6 +786,7 @@ export function evaluatorWGSL({ blocks, befores = 0, afters = 0, subs, stack, ar
             // ...its shape too (model version 28, SHAPES): op + 4 x shape, a round's or a chamfer's function for the smooth blend's
             w('            let op = scnU(v0.y) & 3u;')
             w('            let shp = scnU(v0.y) >> 2u;')
+            if (pick) joinTag()
             w('            if (top.first != 0u) { top.k = C.s; top.km = C.m; top.first = 0u; }')
             w('            else {')
             w('                if (op == 0u) { top.km = select(top.km, C.m, C.s.w < top.k.w); }')
@@ -807,7 +819,15 @@ export function evaluatorWGSL({ blocks, befores = 0, afters = 0, subs, stack, ar
         }
         if (pick) w('            XF_TAG = scnU(scnRec(g + 1u).z);')
         w('            C = Hit(r, fr.hs, fr.hm, fr.ha, fr.hw);')
+        if (pick) {
+            // the scene's capture back (the one entered after the last JOIN found nothing to keep); folded as the shape
+            // that makes the surface where it is exactly one (scene_api.js tagGroupWho), the copy count put back after
+            w('            _ = tagChildOut(fr.ht);')
+            w('            let ktx = vec2<u32>(XF_COPY, XF_COPIES);')
+            w('            if (tagGroupWho(fr.kt, fr.k.w)) { XF_TAG = fr.kt.x; XF_COPY = fr.kt.z; XF_COPIES = fr.kt.w; }')
+        }
         w('            C = fold(C, fr.k, fr.km);')
+        if (pick) w('            XF_COPY = ktx.x; XF_COPIES = ktx.y;')
         w(`            i = i + ${REC}u;`)
         w('            continue;')
         w('        }')
@@ -934,7 +954,9 @@ export function evaluatorWGSL({ blocks, befores = 0, afters = 0, subs, stack, ar
     if (stack > 0) {
         w(`        if (kind == ${KIND.CSG}u${afters > 0 ? ` || kind == ${KIND.AFTER}u` : ''}) {`)
         w('            if (depth > 0u) { stack[depth - 1u] = top; }   // the frame it is in, out of the way')
-        w(`            top = ScnFrame(VEC4(0.0, 0.0, 1.0, 1.0e7), MAT_AIR, 1u, i, C.s, C.m, C.a, C.insideW);`)
+        w(`            top = ScnFrame(VEC4(0.0, 0.0, 1.0, 1.0e7), MAT_AIR, 1u, i, C.s, C.m, C.a, C.insideW${pick ? ', vec4<u32>(0u), vec4<u32>(0u)' : ''});`)
+        // a CSG group's first shape into a capture of its own (an after group's children capture into the scene's, as before)
+        if (pick) w(`            if (kind == ${KIND.CSG}u) { XF_TAG = scnU(v1.z); top.kt = vec4<u32>(XF_TAG, bitcast<u32>(3.0e38), XF_COPY, XF_COPIES); top.ht = tagChildIn(); }`)
         w('            depth = depth + 1u;')
         w('            C = emptyHit(r);          // its first shape alone')
         w(`            i = i + ${REC}u;`)

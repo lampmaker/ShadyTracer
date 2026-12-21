@@ -613,8 +613,9 @@ eq('uniformName', uniformName('n7', 'radius'), 'radius_n7')
     const leaves = (s.pickWgsl.match(/XF_TAG = xft_\w+;/g) || []).length
     ok('every tag entered is put back', enters === s.tags.length && leaves === enters, `${enters} in, ${leaves} out`)
     /* the tags are the ONLY difference: the pick copy with every tag line taken out is the render copy --
-       the render copy without its culling, which the pick copy never has (the box measurement samples it) */
-    const untagged = s.pickWgsl.split('\n').filter(l => !/XF_TAG/.test(l)).join('\n')
+       the render copy without its culling, which the pick copy never has (the box measurement samples it). A tag
+       line: one that enters or leaves a tag, or a CSG group's shapes' own captures (kt_, ktm_, ktc_, ktx_: 0.next) */
+    const untagged = s.pickWgsl.split('\n').filter(l => !/XF_TAG|\bkt[mcx]?_\w/.test(l)).join('\n')
     ok('the pick copy is the (unculled) render copy plus its tag lines, and nothing else',
         untagged === generate(Model.toTree(doc), { cull: false }).wgsl)
     // (that the tagged copy compiles against the render copy's uniforms is check-shaders' pick row)
