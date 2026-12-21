@@ -185,7 +185,7 @@ export const FORMAT = 'raytracer-scene'
    Nothing in a version 31 file changes; a builder of 31 refuses a file of 32 (an object type it does not know), rather
    than drop the box on its first save. */
 /* 33: THE SECTION BOX'S SETTINGS (0.next; section.js; the user, 2026-12-21): `section` on the box, its mode -- subtract, as
-   32's boxes did, or intersect, keeping only what is inside -- and whether the optics trace's rays meet the cut. Nothing in
+   32's boxes did, or intersect, keeping only what is inside -- and whether its walls stop the optics trace's rays. Nothing in
    a version 32 file changes; a builder of 32 refuses a file of 33 rather than subtract a box saved to intersect. */
 export const VERSION = 33
 /** The most copies an array has: each is a walk of its children at every step near them, until a BVH can tell which
@@ -3164,7 +3164,8 @@ export function toTree(doc, { keepDisabled = false } = {}) {
         if (node.type === 'section') {
             if (!section && node.enabled !== false && chain.every(g => g.enabled !== false))
                 section = { id: node.id, size: structuredClone(node.params?.size ?? SECTION_PARAMS.size), material: node.material ?? null,
-                            ...sectionSettings(node),
+                            // its walls a limiter (version 33) as every optics role is: only while the analysis is on
+                            mode: sectionSettings(node).mode, limitRays: analysis && sectionSettings(node).limitRays,
                             chain: [...chain, node].filter(g => g.transform).map(g => ({ id: g.id, transform: structuredClone(g.transform) })) }
             return null
         }

@@ -154,20 +154,26 @@ for (const data of [false, true]) {
     await check(`${data ? 'as data' : 'codegen'}, intersect (version 33)`, true, data, 'intersect')
 }
 
-/* THE RAYS NOT LIMITED (version 33): the optics copy marches the whole scene, the render copy the cut one */
+/* ITS WALLS A RAY LIMITER (version 33, limitRays, with the analysis on): the optics copy's distance the cut scene's or the
+   box's wall's, |box|, whichever is nearer -- the picture's copy the cut scene's alone */
 {
     const doc = structuredClone(d)
-    M.setSection(doc, 'cut', { limitRays: false })
-    const scene = generate(...M.generateArgs(doc))
-    const outO = await field({ ...scene, wgsl: scene.opticsWgsl }, pts, dirs)
-    const outR = await field(scene, pts, dirs)
-    let worstO = 0, worstR = 0
-    pts.forEach((p, i) => {
-        worstO = Math.max(worstO, Math.abs(outO[3 * i] - truth(p, false).d))
-        worstR = Math.max(worstR, Math.abs(outR[3 * i] - truth(p, true).d))
-    })
-    ok('rays not limited: the optics copy is the uncut scene at every point', worstO < 1e-5, `worst ${worstO}`)
-    ok('...and the picture\'s copy the cut one', worstR < 1e-5, `worst ${worstR}`)
+    M.setSection(doc, 'cut', { limitRays: true })
+    M.setFeatures(doc, { analysis: true })
+    for (const data of [false, true]) {
+        const scene = generate(...M.generateArgs(doc, { data }))
+        const outO = await field(Object.assign(Object.create(scene), { wgsl: scene.opticsWgsl }), pts, dirs)
+        const outR = await field(scene, pts, dirs)
+        let worstO = 0, worstR = 0
+        pts.forEach((p, i) => {
+            const t = truth(p, true), w = Math.abs(GT.scale * BT.scale * boxDistJS(fromParent(BT, fromParent(GT, p)), [0.4, 0.5, 0.6]))
+            worstO = Math.max(worstO, Math.abs(outO[3 * i] - (w < Math.abs(t.d) ? w : t.d)))
+            worstR = Math.max(worstR, Math.abs(outR[3 * i] - t.d))
+        })
+        const how = data ? 'as data' : 'codegen'
+        ok(`${how}, the rays limited: the optics copy the cut scene with the box's walls in it at every point`, worstO < 1e-5, `worst ${worstO}`)
+        ok(`${how}: ...and the picture's copy the cut scene alone`, worstR < 1e-5, `worst ${worstR}`)
+    }
 }
 
 /* the die is cut, not swallowed: on the line through it, a point inside the die and outside the box is the die's */

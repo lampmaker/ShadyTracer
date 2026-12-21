@@ -35,11 +35,11 @@
 //              and takes away the rest (d' = max(d, box)) -- one part of an assembly looked at alone, its cut faces where
 //              the box's walls pass through it. Either way a lower bound wherever d is one, and the air where the box has
 //              taken the solid away. A compile: the sign is in the text.
-//   limitRays  whether the optics trace's rays meet the scene as the box cuts it (true, as before the setting) or the
-//              whole scene (false): then the cut is a view, the picture's alone, and every ray the Optics page traces --
-//              its detectors, its charts, the rays drawn -- goes through the lamp as built. The optics copies of the
-//              scene are made without the cut (codegen.js generate). The picture's own light follows the cut either way:
-//              its paths start at the camera and meet what the camera sees.
+//   limitRays  whether the box's walls stop the optics trace's rays, as a ray limiter does (the user: "the rays stop at the
+//              edge of the box"): every ray that reaches a wall, from either side, ends there -- a light inside an
+//              intersecting box traces only to its walls, one outside a subtracting box no further than them. Only in
+//              the optics copies (codegen.js emitSection's `wall`), never in the picture, and like every optics role only
+//              while the scene's analysis is on (model.js toTree). Off by default: a box of version 32 stopped nothing.
 //
 // Pure functions over the document or codegen's tree, so tested in node (test/section.test.mjs).
 //======================================================================================================================
@@ -52,7 +52,7 @@ export const SECTION_STRETCH = Object.freeze({ x: ['size.x'], y: ['size.y'], z: 
 export const SECTION_COLOUR = Object.freeze({ r: 0.8, g: 0.12, b: 0.08 })
 export const SECTION_MATERIAL_LABEL = 'cross-section'
 /** Its settings at their defaults: what a box of version 32 did. */
-export const SECTION_DEFAULTS = Object.freeze({ mode: 'subtract', limitRays: true })
+export const SECTION_DEFAULTS = Object.freeze({ mode: 'subtract', limitRays: false })
 export const SECTION_MODES = Object.freeze(['subtract', 'intersect'])
 /** A box's settings, its own over the defaults. */
 export const sectionSettings = node => ({ ...SECTION_DEFAULTS, ...(node?.section || {}) })

@@ -95,10 +95,10 @@ Two settings in its Properties:
 - **mode**: *subtract* takes away what is inside the box, *intersect* keeps only what is inside it and takes away
   everything outside. Intersect is for looking at one part of an assembly on its own, cut where the box's walls pass
   through it.
-- **limit the rays**: on, the optics trace's rays (the Optics page: its detectors, charts and the rays drawn) meet the
-  scene as the box cuts it. Off, they go through the whole scene as built, and the cut is only what the picture shows:
-  you can look inside a lamp while its analysis stays the whole lamp's. The picture's own light follows the cut
-  either way.
+- **limit the rays**: on, the box's walls stop the optics trace's rays, as a ray limiter does: a ray that reaches
+  a wall, from either side, ends there and is counted as detected. A lamp inside an intersecting box is then traced
+  only up to the box. Only for the optics trace (the Optics page), with the scene's analysis on; the picture does not
+  change.
 
 Each is a compile.
 

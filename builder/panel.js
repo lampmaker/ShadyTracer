@@ -649,8 +649,8 @@ export function installBuilderPanel(table, BUILDER, { onLabel = () => { }, onStr
                 + 'Either way the cut faces are in the box\'s material')
                 .on('change', ev => set({ mode: ev.value }))
             rowTip(folder.addBinding(V, 'limitRays', { label: 'limit the rays' }),
-                'On: the optics trace\'s rays (the Optics page: detectors, charts, the rays drawn) meet the scene as the box cuts it. '
-                + 'Off: they go through the whole scene as built, and the cut is only what the picture shows')
+                'On: the box\'s walls stop the optics trace\'s rays, as a ray limiter does -- a ray that reaches a wall ends there. '
+                + 'Only for the optics trace (the Optics page), with the scene\'s analysis on; the picture is not changed')
                 .on('change', ev => set({ limitRays: !!ev.value }))
             transform(folder, node)
             paramsFolder(folder, node, ['size'], {}, false)

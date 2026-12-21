@@ -113,5 +113,40 @@ for (const data of [false, true]) {
     ok('...and a scene with no limiter or detector says nothing of a reach (the radius as it was)', !('opticsReach' in sc))
 }
 
+/* A SECTION BOX WHOSE WALLS STOP THE RAYS (0.next, version 33; section.js limitRays; the user, 2026-12-21: "the rays stop at
+   the edge of the box"). The light alone with a diffuse sheet over it at z = Z: an intersecting box round the light, its
+   walls stopping every ray before the sheet -- and the same box stopping none, the sheet cut away, every ray escaping; a
+   subtracting box over the light whose floor is below the sheet, past the scene's radius too. */
+function boxScene({ mode = 'intersect', limitRays = true, radius = 500, place = XF(0), size = { x: 30, y: 30, z: 10 } } = {}) {
+    const doc = M.createDoc({ title: 'section limiter' })
+    doc.unit = 'mm'
+    M.setEnvRadius(doc, radius)
+    M.setOpticsMaxDist(doc, 0)
+    M.setFeatures(doc, { analysis: true })
+    const white = M.addMaterial(doc, { label: 'white', preset: 'diffuse' }).id
+    M.addLight(doc, 'root', { shape: 'rectangle', label: 'source', transform: XF(0), params: { width: 2, height: 2 }, flux: 100 })
+    M.addObject(doc, 'root', { primitive: 'rectangle', label: 'sheet', params: { width: 4000, height: 4000 }, material: white, transform: XF(Z) })
+    const b = M.addSectionBox(doc, 'root', { transform: place, size })
+    M.setSection(doc, b.id, { mode, limitRays })
+    return doc
+}
+for (const data of [false, true]) {
+    const how = data ? 'as data' : 'codegen'
+    const r = await trace(boxScene(), { data })
+    console.log(`  an intersecting section box stopping the rays (${how}): ${r.detected.toFixed(2)} detected, ${r.escaped.toFixed(3)} escaped of ${r.emitted.toFixed(1)} lm`)
+    ok(`a section box's walls stop every ray (${how}): none escape`, r.escaped < 1e-3 * r.emitted, `${r.escaped}`)
+    ok(`...all of them counted there (${how})`, Math.abs(r.detected - r.emitted) < 1e-3 * r.emitted, `${r.detected} of ${r.emitted}`)
+}
+{
+    const r = await trace(boxScene({ limitRays: false }))
+    ok('the same box stopping nothing: the sheet cut away, every ray escapes', r.escaped > 0.99 * r.emitted && r.detected < 1e-3 * r.emitted, `${r.escaped} escaped, ${r.detected} detected`)
+}
+{
+    // a subtracting box from z = 10 to 30, wide: its floor under the sheet, past a radius of 5
+    const r = await trace(boxScene({ mode: 'subtract', radius: 5, place: XF(20), size: { x: 4000, y: 4000, z: 20 } }))
+    console.log(`  a subtracting box over the light, past the radius: ${r.detected.toFixed(2)} detected, ${r.escaped.toFixed(3)} escaped (reach ${r.scene.opticsReach})`)
+    ok('a subtracting box\'s floor stops every ray before the sheet, past the scene\'s radius too', r.escaped < 1e-3 * r.emitted && Math.abs(r.detected - r.emitted) < 1e-3 * r.emitted, `${r.escaped} escaped, ${r.detected} detected`)
+}
+
 console.log(`limiter on Dawn: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

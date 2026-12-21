@@ -94,20 +94,20 @@ function scene() {
     M.addSectionBox(d, 'root', { id: 'cut' })
     const g = JSON.parse(M.serialize(d)); g.version = 32
     const back32 = M.parse(JSON.stringify(g))
-    eq('a file of 32 with a box is read, its box subtracting and limiting the rays as 32\'s did',
-        [back32.version, M.sectionSettings(M.find(back32, 'cut').node)], [M.VERSION, { mode: 'subtract', limitRays: true }])
+    eq('a file of 32 with a box is read, its box subtracting and stopping no ray, as 32\'s did',
+        [back32.version, M.sectionSettings(M.find(back32, 'cut').node)], [M.VERSION, { mode: 'subtract', limitRays: false }])
     ok('version 33 is this one', M.VERSION === 33)
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-// its two settings (version 33): subtract or intersect, and whether the optics trace's rays meet the cut
+// its two settings (version 33): subtract or intersect, and whether its walls stop the optics trace's rays
 //----------------------------------------------------------------------------------------------------------------------
 {
     const d = scene()
     M.addGroup(d, 'root', { id: 'frame', label: 'frame', transform: T([1, 2, 3], [0, 0, 30], 2) })
     M.addSectionBox(d, 'frame', { id: 'cut', transform: T([0.5, 0, 0], [10, 0, 0], 1.5), size: { x: 2, y: 3, z: 4 } })
     const box = () => M.find(d, 'cut').node
-    eq('a new box subtracts and limits the rays, nothing stored', [M.sectionSettings(box()), box().section], [{ mode: 'subtract', limitRays: true }, undefined])
+    eq('a new box subtracts and stops no ray, nothing stored', [M.sectionSettings(box()), box().section], [{ mode: 'subtract', limitRays: false }, undefined])
     const sub = generate(...M.generateArgs(d))
     M.setSection(d, 'cut', { mode: 'intersect' })
     eq('intersect set, and stored', box().section, { mode: 'intersect' })
@@ -129,33 +129,42 @@ function scene() {
     throws('...and on anything but a section box', () => M.setSection(d, 'dome', { mode: 'intersect' }), /not a section box/)
     eq('...each refusal changing nothing', box().section, undefined)
 
-    // the rays not limited: the optics copies uncut, the picture's and the pick's cut
-    M.setSection(d, 'cut', { limitRays: false })
-    const none = structuredClone(d); M.find(none, 'frame').node.children = []
+    // ITS WALLS A RAY LIMITER: in the optics copies only, tagged last, among the roles -- with the analysis on
+    M.setSection(d, 'cut', { limitRays: true })
+    eq('limitRays set, and stored', box().section, { limitRays: true })
+    {
+        const sc = generate(...M.generateArgs(d))
+        ok('the analysis off: no wall, the optics copies the picture\'s', sc.opticsWgsl === sc.wgsl && !/abs\(box\)/.test(sc.wgsl) && sc.detectorTags.length === 0)
+    }
+    M.setFeatures(d, { analysis: true })
+    const plainDoc = structuredClone(d); M.setSection(plainDoc, 'cut', { limitRays: false })
     for (const data of [false, true]) {
         const sc = generate(...M.generateArgs(d, { data }))
-        const plain = generate(...M.generateArgs(none, { data }))
+        const plain = generate(...M.generateArgs(plainDoc, { data }))
         const how = data ? 'as data' : 'codegen'
-        ok(`${how}, rays not limited: the picture and the pick cut`, sc.wgsl.includes(`fn ${SECTION_FN}(`) && sc.pickWgsl.includes(`fn ${SECTION_FN}(`))
-        ok(`${how}: ...the optics copies not, neither of them`, !sc.opticsWgsl.includes(SECTION_FN) && !sc.opticsPickWgsl.includes(SECTION_FN))
-        ok(`${how}: ...each the text of the scene without the box`, sc.opticsWgsl === plain.wgsl && sc.opticsPickWgsl === plain.pickWgsl)
-        ok(`${how}: ...the box's uniforms declared by the render copy, for all of them`, sc.uniforms[uniformName('cut', 'size')]?.type === 'vec3<f32>')
+        ok(`${how}, the rays limited: the walls in both optics copies`, /let w = abs\(box\);/.test(fn(sc.opticsWgsl)) && /let w = abs\(box\);/.test(fn(sc.opticsPickWgsl)), fn(sc.opticsWgsl))
+        ok(`${how}: ...and still the cut there`, /let c = -box;/.test(fn(sc.opticsWgsl)))
+        ok(`${how}: ...not in the picture's copy or the pick's: the text of the box that stops nothing`, sc.wgsl === plain.wgsl && sc.pickWgsl === plain.pickWgsl)
+        const tag = sc.opticsTags.length
+        eq(`${how}: the box the optics pick's last tag, and a role the kernels stop a ray at`, [sc.opticsTags[tag - 1], sc.detectorTags.includes(tag)], ['cut', true])
+        ok(`${how}: ...its wall capturing that tag`, fn(sc.opticsPickWgsl).includes(`HIT_TAG = ${tag}u;`), fn(sc.opticsPickWgsl))
+        ok(`${how}: ...and the picture's pick no tag for it`, !sc.tags.includes('cut'))
     }
+    M.setSection(d, 'cut', { mode: 'intersect' })
+    ok('intersecting, the walls too', /let c = box;/.test(fn(generate(...M.generateArgs(d)).opticsWgsl)) && /let w = abs\(box\);/.test(fn(generate(...M.generateArgs(d)).opticsWgsl)))
+    M.setSection(d, 'cut', { mode: 'subtract' })
     M.addObject(d, 'root', { id: 'stop', primitive: 'sphere', material: 'grey', transform: T([4, 0, 0]) })
     M.setOpticsRole(d, 'stop', 'limiter')
-    M.setFeatures(d, { analysis: true })
     {
         const sc = generate(...M.generateArgs(d))
-        ok('with a ray limiter too: its optics copies have the limiter and no cut',
-            sc.opticsWgsl !== sc.wgsl && !sc.opticsWgsl.includes(SECTION_FN) && /node stop/.test(sc.opticsWgsl))
-    }
-    M.setSection(d, 'cut', { limitRays: true })
-    {
-        const sc = generate(...M.generateArgs(d))
-        ok('...and limiting the rays again, the limiter\'s optics copies cut', sc.opticsWgsl.includes(`fn ${SECTION_FN}(`) && sc.opticsPickWgsl.includes(`fn ${SECTION_FN}(`))
+        const n = sc.opticsTags.length
+        ok('beside a limiter object: both roles, the box\'s tag still the last',
+            sc.opticsTags[n - 1] === 'cut' && sc.detectorTags.includes(n) && sc.detectorTags.includes(sc.opticsTags.indexOf('stop') + 1))
     }
     const t = M.toTree(d)
     eq('codegen\'s tree carries both settings', [t.section.mode, t.section.limitRays], ['subtract', true])
+    M.setFeatures(d, { analysis: false })
+    eq('...limitRays false in it while the analysis is off', M.toTree(d).section.limitRays, false)
 }
 
 //----------------------------------------------------------------------------------------------------------------------
