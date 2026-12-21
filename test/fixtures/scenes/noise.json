@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 32,
+  "version": 33,
   "title": "Noise library",
   "nextId": 34,
   "unit": "mm",

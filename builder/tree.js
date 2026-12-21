@@ -75,7 +75,7 @@ import { PRESETS } from './materials.js'
 import { MODIFIERS, modifierGroup } from './modifiers.js'
 import { primitiveObject, shapeMenu } from './primitives.js'
 import { LIGHT_SHAPES } from './lights.js'
-import { defaultMaterial, lockOf, groupHasCode } from './model.js'
+import { defaultMaterial, lockOf, groupHasCode, sectionSettings } from './model.js'
 import { estimateBox } from './bounds.js'
 import { popupMenu } from '../lib/shell/menu.js'
 
@@ -202,7 +202,7 @@ export function rowsFor(project, { current = project.scenes[0]?.key, collapsed =
         /* WHAT AN OBJECT WEARS (model.js wornMaterial): `over` is the material a group above gives it, which it wears
            unless it keeps its own -- said "(own)" there, the one that stands out from its group */
         const objectNote = (n, over) => n.type === 'haze' ? 'haze'
-            : n.type === 'section' ? `section, ${matLabel(n.material)}`
+            : n.type === 'section' ? `section${sectionSettings(n).mode === 'intersect' ? ' (intersect)' : ''}, ${matLabel(n.material)}`
             : n.type === 'light' || over == null ? matLabel(n.material)
             : n.ownMaterial === true ? `${matLabel(n.material)} (own)` : matLabel(over)
         /* A CHILD OF A GROUP (model version 14): its join as a toggle (TOGGLES.join) on every shape of a group;

@@ -293,7 +293,7 @@
       its own shapes joined first, by a hard union, and only that is folded in. A group of shapes picks its material by
       the same test the join uses to pick its side, so a hole's walls wear the cutter's material:</p>
     <pre data-src="builder/codegen.js" data-sym="const combine = (dd, c) => {"
-         data-why="This is JavaScript writing WGSL: each line(...) adds a line to the shader built for the scene (chapter 24). MAT_WINS gives the test per join; joinFn gives the join's function: csgUnion, csgSubtract or csgIntersect, or their round or chamfer twins when the join has that shape (the paragraph on fillets in section 1)." data-hash="ab79d4f2"></pre>
+         data-why="This is JavaScript writing WGSL: each line(...) adds a line to the shader built for the scene (chapter 24). MAT_WINS gives the test per join; joinFn gives the join's function: csgUnion, csgSubtract or csgIntersect, or their round or chamfer twins when the join has that shape (the paragraph on fillets in section 1)." data-hash="272c3097"></pre>
     <p>A warp says what it did to space, so the distances and normals after it can be put right:</p>
     <pre data-src="lib/pathtracer/core/scene_api.js" data-sym="fn warp"
          data-why="Its k is not the blend's k: here it is the factor every distance is multiplied by (1 / the divisor). XF_S scales every distance folded in after it; XF_M is the frame the shapes' normals are turned by, and zeroing it makes them zero, so the renderer takes the normal from the distances (chapter 4)." data-hash="a898dc0e"></pre>

@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 32,
+  "version": 33,
   "title": "Relief and texture",
   "nextId": 20,
   "unit": "mm",

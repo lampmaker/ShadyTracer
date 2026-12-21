@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 32,
+  "version": 33,
   "title": "Dichroic combiner",
   "nextId": 13,
   "unit": "mm",

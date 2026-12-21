@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 32,
+  "version": 33,
   "title": "Shape gallery",
   "nextId": 36,
   "unit": "mm",

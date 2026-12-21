@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 32,
+  "version": 33,
   "title": "Menger cubes",
   "nextId": 3,
   "materials": [

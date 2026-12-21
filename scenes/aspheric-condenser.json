@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 32,
+  "version": 33,
   "title": "Aspheric condenser",
   "nextId": 8,
   "unit": "mm",

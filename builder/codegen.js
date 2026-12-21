@@ -46,7 +46,7 @@ import { hasSlots, slotOf, colourSlot, slotKey, attachImages, envPictureOf } fro
 import { IMAGES_WGSL, IMAGE_RESOURCE, IMAGE_TYPE, packImages, slotMatrix } from '../lib/pathtracer/core/images.js'
 import { hasFace, lightOf, lightRGBObject, beamOf, arraysOf, copyCount, arrayedLightProblem } from './lights.js'
 import { copyPattern, codeOf, contentKey, ARRAY_WINDOW_WGSL } from './arrays.js'
-import { sceneExtent, estimateBox } from './bounds.js'
+import { sceneExtent, estimateBox, toParent } from './bounds.js'
 import { SCENE_PRELUDE } from '../lib/pathtracer/core/scene_api.js'
 import { NO_LIGHT_FACES } from '../lib/pathtracer/core/uniforms.schema.js'
 import { LIGHT_BEAM_LINES } from '../lib/pathtracer/core/tracebasics.js'
@@ -1023,6 +1023,11 @@ export function generate(tree, opts = {}) {
     let hasLimiter = false
     { const go = n => { if (n?.kind === 'object' && n.opticsRole === 'limiter' && n.enabled !== false) hasLimiter = true; for (const c of n?.children || []) go(c) }
       if (!Array.isArray(tree)) go(tree) }
+    /* ...AND A SECTION BOX THAT LIMITS THE RAYS (version 33, section.js limitRays): its walls are a limiter of the optics
+       copies' own (emitSection's `wall`), tagged after every node -- so the trace needs those copies, and the box's id is
+       among the roles the kernels stop a ray at */
+    const wall = !Array.isArray(tree) && tree.section?.limitRays === true
+    if (wall) { hasLimiter = true; roleIds.add(tree.section.id) }
     const optics = hasLimiter ? emitScene(tree, { ...opts, pick: false, optics: true }) : scene
     const opticsPicked = hasLimiter ? emitScene(tree, { ...opts, pick: true, optics: true }) : picked
     /* HOW BIG IT IS, in scene units: the renderer sizes its surface tolerance from this
@@ -1057,6 +1062,15 @@ export function generate(tree, opts = {}) {
             for (const c of n?.children || []) visit(c)
         }
         visit(tree)
+    }
+    // ...and a section box's walls that stop the rays (version 33): its eight corners, through its frames to the world
+    if (wall) {
+        const S = tree.section, h = ['x', 'y', 'z'].map(k => S.size[k] / 2)
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+            let q = [sx * h[0], sy * h[1], sz * h[2]]
+            for (const g of [...S.chain].reverse()) q = toParent(g.transform, q)
+            opticsReach = Math.max(opticsReach, Math.hypot(...q))
+        }
     }
     const result = { ...out, carryUniforms: false, pickWgsl: picked.wgsl, tags: picked.tags, detectors, detectorTags, passes, extent,
                      ...(opticsReach > 0 && Number.isFinite(opticsReach) ? { opticsReach } : {}),
@@ -1243,13 +1257,15 @@ function emitWarps(e, warps, { uniforms, matConst }) {
   function, called as the last line of SDF in every copy -- codegen's and the records' walk alike (scenedata.js
   evaluatorWGSL `section`) -- so the picture, the pick, the optics trace and the bake all see the same cut:
     d' = max(d, -box)   the scene's distance with the box taken away, box its signed distance (negative inside);
-  where -box wins the box's wall is the surface, in the box's material, its normal by differences (a zero normal: the
-  surface kernel takes three differences of this same SDF). Inside the box the medium is the air's. Its frame is the chain
+    d' = max(d, box)    in intersect mode (version 33): only what is inside the box kept;
+  where the box's term wins the box's wall is the surface, in the box's material, its normal by differences (a zero normal: the
+  surface kernel takes three differences of this same SDF). Where the box took the solid away the medium is the air's.
+  A box that limits the rays (limitRays) adds its walls to the optics copies as a limiter sheet (generate, `wall`). Its frame is the chain
   of xf_ uniforms of the box and the groups above it, its size a uniform of its own -- the names an object's would have,
   so moving or sizing it is a uniform written (demo.js liveValue), never a compile. A scene without one is the text it was.
 ======================================================================================================================*/
 export const SECTION_FN = 'sectionCut'
-function emitSection(e, S, { uniforms, matConst }) {
+function emitSection(e, S, { uniforms, matConst, wall = false, wallTag = 0 }) {
     const T = g => `UB.${xfName(g.id)}`
     for (const g of S.chain) uniforms[xfName(g.id)] = { type: 'mat4x4<f32>', def: matrixOf(g.transform) }
     const size = uniformName(S.id, 'size')
@@ -1263,8 +1279,35 @@ function emitSection(e, S, { uniforms, matConst }) {
     for (const g of S.chain) e.raw(`    q = xfPoint(q, ${T(g)}); s = s * ${T(g)}[3].w;`)
     e.raw(`    let b = abs(q) - 0.5 * UB.${size};`)
     e.raw('    let box = (length(max(b, VEC3(0.0))) + min(max(b.x, max(b.y, b.z)), 0.0)) * s;')
-    e.raw('    if (box < 0.0) { C.a = MAT_AIR; C.insideW = -1.0e7; }      // in the box: nothing, the air')
-    e.raw(`    if (-box > C.s.w) { C.s = VEC4(0.0, 0.0, 0.0, -box); C.m = ${matConst(S.material)}; }`)
+    // c > 0 where the box takes the solid away: inside it (subtract), outside it (intersect, version 33)
+    const inter = S.mode === 'intersect'
+    e.raw(inter ? '    let c = box;                     // intersect: only what is inside the box kept'
+                : '    let c = -box;                    // subtract: what is inside the box taken away')
+    e.raw(`    if (c > 0.0) { C.a = MAT_AIR; C.insideW = -1.0e7; }      // ${inter ? 'outside' : 'in'} the box: nothing, the air`)
+    e.raw(`    if (c > C.s.w) { C.s = VEC4(0.0, 0.0, 0.0, c); C.m = ${matConst(S.material)}; }`)
+    if (wall) {
+        /* ITS WALLS A RAY LIMITER (limitRays, version 33; the user, 2026-12-21: "the rays stop at the edge of the box"):
+           in the optics copies alone, a sheet over the whole box, |box|, never inside anything (the medium untouched) --
+           a ray reaching it from either side ends there, as at a limiter object. Its normal by differences, as the cut's;
+           the trace stops at it and reads no more of it. In the pick copy it captures the box's tag, the last. */
+        e.raw('    let w = abs(box);                // its walls: the optics trace\'s limiter')
+        e.raw('    if (w < abs(C.s.w)) {')
+        /* ITS NORMAL, NOT BY DIFFERENCES: |box| has a crease on the wall, so the differences straddling it gave the shade
+           a normal that was nothing or the wrong way, and its facing test (optics/kernels.js, a detector met from the
+           side its normal faces) let 42 % of the rays through an intersecting box and 14 % through a subtracting one
+           (limiter.gpu.mjs on lavapipe, before this; none since). The box's own
+           gradient in its frame, turned back to the world through each frame, facing the side the point is on. */
+        e.raw('        let bo = max(b, VEC3(0.0));')
+        e.raw('        var g = VEC3(0.0, 0.0, select(-1.0, 1.0, q.z >= 0.0));')
+        e.raw('        if (max(b.x, max(b.y, b.z)) > 0.0) { g = sign(q) * bo; }')
+        e.raw('        else if (b.x >= b.y && b.x >= b.z) { g = VEC3(select(-1.0, 1.0, q.x >= 0.0), 0.0, 0.0); }')
+        e.raw('        else if (b.y >= b.z) { g = VEC3(0.0, select(-1.0, 1.0, q.y >= 0.0), 0.0); }')
+        for (const gr of [...S.chain].reverse()) e.raw(`        g = xfRot(UB.${xfName(gr.id)}) * g;`)
+        e.raw('        g = normalize(g) * select(1.0, -1.0, box < 0.0);')
+        e.raw(`        C.s = VEC4(g, w); C.m = ${matConst(S.material)};`)
+        e.raw('    }')
+        if (wallTag) e.raw(`    if (LOCAL_CAPTURE && w < HIT_TAG_D) { HIT_TAG_D = w; HIT_TAG = ${wallTag}u; HIT_TAG_COPY = 0u; HIT_TAG_COPIES = 0u; }`)
+    }
     e.raw('    return C;')
     e.raw('}')
 }
@@ -2422,7 +2465,10 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
     e.raw('    return C;')
     e.raw('}')
     }
-    if (section) emitSection(e, section, { uniforms, matConst })
+    /* the box's walls a ray limiter (limitRays): in the optics copies only, the picture never sees them; tagged after
+       every node of the scene, the pick copy's last tag */
+    const wall = optics && section?.limitRays === true
+    if (section) emitSection(e, section, { uniforms, matConst, wall, wallTag: wall && pick ? (plan ? plan.tags : tags).length + 1 : 0 })
 
     /* THE RAY WARPS (builder/warp.js, model version 30; the renderer's lib/pathtracer/core/warp.js): only in a scene with
        one, so every other scene is the text it was */
@@ -2488,7 +2534,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
         uniforms,
         body: e.wgsl,
         map: e.map,
-        tags: plan ? plan.tags : tags,
+        tags: [...(plan ? plan.tags : tags), ...(wall && pick ? [section.id] : [])],
         lights,
         _windows: windowed,
         // the scene as data: its records, and how to make them again for the same plan (generate attaches them)

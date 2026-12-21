@@ -1,6 +1,6 @@
 {
   "format": "raytracer-scene",
-  "version": 32,
+  "version": 33,
   "title": "Combining shapes",
   "nextId": 32,
   "unit": "mm",
