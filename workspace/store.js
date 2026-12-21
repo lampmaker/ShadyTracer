@@ -205,6 +205,19 @@ export function createProjectStore({ backend = memoryProjects(), now = () => Dat
             await backend.write([], id)
         },
         /**
+         * SCENES PUT INTO ANOTHER PROJECT (0.next, the Project panel's Copy to / Move to project): `docs` (scene
+         * documents) added at the end of project `id`, a title it already has given a number (project.js importScenes).
+         * Its session -- the scene it was left on, the settings -- is not touched. Returns { meta, keys }. Read first, as
+         * open does: a project that cannot be read is refused and stays as it was (nothing is overwritten that could
+         * not be read). The caller makes sure no tab has it open, which would save its own copy over this.
+         */
+        async addScenes(id, docs) {
+            if (!docs?.length) throw new Error('no scene to add')
+            const { workspace: w } = await S.read(id)
+            const added = P.importScenes(w.project, docs)
+            return { meta: await S.save(id, { project: w.project }), keys: added.map(e => e.key) }
+        },
+        /**
          * A FILE KEPT AS A PROJECT: a workspace file (its scenes and their views, current scene, settings), or a project
          * file (its scenes alone; the renderer's settings stay as they are when it is opened). A scene file is not a
          * project: it goes into one (File › Open). Throws a ModelError for a file that does not read.
