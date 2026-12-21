@@ -485,10 +485,12 @@ export function makeScriptApi({ PARAMS, RT, BUILDER = null, OPTICS = null, signa
         setup: () => needOptics().analysisSetup(),
         /** change it: { rays, from: 'escaped' | a detector object, axis: a light | [x, y, z], flip, dG, dC } */
         configure: patch => needOptics().setupAnalysis(patch),
-        /** run the analysis -- with `setup` first -- shown in the pane and charts as ▶ Run's, and return what it found */
-        run: guard(async (setup = null) => {
+        /** run the analysis -- with `setup` first -- shown in the pane and charts as ▶ Run's, and return what it found.
+         *  `{ seed }` (0.next): this run's rays drawn from that whole number, the same rays every run given it -- two
+         *  settings compared on one seed differ by the settings alone, not by the draw (an optimiser's comparison) */
+        run: guard(async (setup = null, { seed = null } = {}) => {
             const O = needOptics()
-            return analysisOf(await O.analyse(setup))
+            return analysisOf(await (seed == null ? O.analyse(setup) : O.analyse(setup, { seed })))
         }),
         /** the last analysis the pane holds (a click's or a script's), or null */
         last: () => analysisOf(OPTICS?.analysis?.() ?? null),

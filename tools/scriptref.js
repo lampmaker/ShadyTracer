@@ -102,8 +102,10 @@ export const SCRIPT_REF = [
             + 'Four times the rays halves the errors. Two settings compared by their numbers differ only where the difference is larger than the errors. '
             + 'The haze box\'s dust is not traced here (`a.note` says so). An analysis is refused while the pane\'s Live is on.',
         items: [
-            { names: ['optics.run'], sig: 'await optics.run({ rays, from, axis, flip, dG, dC })', returns: 'the analysis, a',
-              text: 'Run it, with any setup given first (the rest as the pane has it).',
+            { names: ['optics.run'], sig: 'await optics.run({ rays, from, axis, flip, dG, dC }, { seed })', returns: 'the analysis, a',
+              text: 'Run it, with any setup given first (the rest as the pane has it). '
+                  + '`seed`, a whole number: this run\'s rays are drawn from it, the same rays every run given the same seed, so two settings compared on one seed '
+                  + 'differ by the settings and not by the draw -- what an optimiser needs. Without it every run draws fresh rays, as ▶ Run does.',
               example: "const a = await optics.run({ rays: 1e6 })\nlog('I max', a.peak().I, 'cd')" },
             { names: ['optics.configure'], sig: 'optics.configure({ rays, from, axis, flip, dG, dC })', returns: 'the setup as it is after',
               text: 'Change the setup without running. `rays`: 1 to 50 million. `from`: what feeds the far field -- \'escaped\' (the rays leaving the scene) or a detector object by its name (the rays reaching it; a closed scene needs one). '

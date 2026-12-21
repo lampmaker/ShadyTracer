@@ -198,6 +198,13 @@
         live picture's frames too: a Live round of four batches took 1.4 s with the picture running
         and 0.2 s with it stopped, at 1,000 rays as at 100,000 (the user, 2026-10-04). Now a group of batches is copied
         on the card and read back once (<code>optics/README.md</code>).</p>
+      <p><strong>The same rays on purpose.</strong> Every batch draws its rays from a seed of its own, so two analyses of
+        an unchanged scene read two slightly different numbers, each within its error bar. An optimiser comparing two
+        settings would then compare the draw as much as the settings. A script can give a run a seed
+        (<code>optics.run(setup, { seed })</code>, version 0.next): each batch's seed is then worked out from it and the
+        batch's number, so the same seed traces the same rays and the batches still differ from one another, which keeps
+        their spread an error bar (<code>lib/pathtracer/optics/index.js</code>, <code>seedFor</code>). ▶ Run and Live
+        never use one.</p>
     </div>
     <div data-claim="inferred">
       <p><strong>The far field, not yet run.</strong> The bench's test of this chapter's first figure, a Lambertian,
