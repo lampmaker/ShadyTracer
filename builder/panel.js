@@ -636,9 +636,26 @@ export function installBuilderPanel(table, BUILDER, { onLabel = () => { }, onStr
             objectMaterial(folder, doc, node)
             const l = folder.element?.querySelector?.('.tp-lblv_l')
             if (l) l.title = 'What the cut faces are made of: where the box\'s walls pass through a solid. Any material of the scene\'s.'
+            /* ITS TWO SETTINGS (version 33, section.js): subtract or intersect, and whether the optics trace meets the cut --
+               each the shader's text, so a compile */
+            const S = M.sectionSettings(node), V = { mode: S.mode, limitRays: S.limitRays }
+            const set = patch => {
+                try { M.setSection(doc, node.id, patch) } catch (e) { console.warn('[builder]', e.message); return }
+                edited(null)
+                onLabel(); onStructure()
+            }
+            rowTip(folder.addBinding(V, 'mode', { label: 'mode', options: { 'subtract (cut away inside)': 'subtract', 'intersect (keep only inside)': 'intersect' } }),
+                'Subtract: everything solid inside the box is cut away. Intersect: only what is inside the box is kept, everything outside it cut away. '
+                + 'Either way the cut faces are in the box\'s material')
+                .on('change', ev => set({ mode: ev.value }))
+            rowTip(folder.addBinding(V, 'limitRays', { label: 'limit the rays' }),
+                'On: the optics trace\'s rays (the Optics page: detectors, charts, the rays drawn) meet the scene as the box cuts it. '
+                + 'Off: they go through the whole scene as built, and the cut is only what the picture shows')
+                .on('change', ev => set({ limitRays: !!ev.value }))
             transform(folder, node)
             paramsFolder(folder, node, ['size'], {}, false)
-            folder.addBinding({ note: 'Everything solid inside this box is cut away, and its walls are the cut faces, in its material. '
+            folder.addBinding({ note: (S.mode === 'intersect' ? 'Only what is inside this box is kept; everything outside it is cut away. '
+                : 'Everything solid inside this box is cut away. ') + 'Its walls are the cut faces, in its material. '
                 + 'Lights still shine whole. Hide it (the eye in the tree) to see the scene uncut.' },
                 'note', { readonly: true, multiline: true, rows: 3, label: '' })
             return

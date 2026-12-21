@@ -29,6 +29,18 @@
 // sampling and the photons start from its face as it is set (lightFace), so the picture is lit as the whole lamp lights
 // it. What the user asked for is a view inside; leaving a cut-off light dark would change the lighting being looked at.
 //
+// TWO SETTINGS (version 33; the user, 2026-12-21: "give it two more options: either subtract or intersect mode, and should
+// the box limit the rays too"), `section` on the node over SECTION_DEFAULTS, a setting at its default not stored:
+//   mode       'subtract' takes away what is inside the box (d' = max(d, -box)); 'intersect' keeps only what is inside it
+//              and takes away the rest (d' = max(d, box)) -- one part of an assembly looked at alone, its cut faces where
+//              the box's walls pass through it. Either way a lower bound wherever d is one, and the air where the box has
+//              taken the solid away. A compile: the sign is in the text.
+//   limitRays  whether the optics trace's rays meet the scene as the box cuts it (true, as before the setting) or the
+//              whole scene (false): then the cut is a view, the picture's alone, and every ray the Optics page traces --
+//              its detectors, its charts, the rays drawn -- goes through the lamp as built. The optics copies of the
+//              scene are made without the cut (codegen.js generate). The picture's own light follows the cut either way:
+//              its paths start at the camera and meet what the camera sees.
+//
 // Pure functions over the document or codegen's tree, so tested in node (test/section.test.mjs).
 //======================================================================================================================
 
@@ -39,6 +51,11 @@ export const SECTION_STRETCH = Object.freeze({ x: ['size.x'], y: ['size.y'], z: 
  *  a choice, not seen. */
 export const SECTION_COLOUR = Object.freeze({ r: 0.8, g: 0.12, b: 0.08 })
 export const SECTION_MATERIAL_LABEL = 'cross-section'
+/** Its settings at their defaults: what a box of version 32 did. */
+export const SECTION_DEFAULTS = Object.freeze({ mode: 'subtract', limitRays: true })
+export const SECTION_MODES = Object.freeze(['subtract', 'intersect'])
+/** A box's settings, its own over the defaults. */
+export const sectionSettings = node => ({ ...SECTION_DEFAULTS, ...(node?.section || {}) })
 
 /** Everything wrong with a section box, as strings (its material is checked as any object's, model.js validate). */
 export function sectionProblems(n) {
@@ -48,6 +65,15 @@ export function sectionProblems(n) {
     for (const k of Object.keys(n.params || {})) if (k !== 'size') p.push(`'${id}': a section box has no parameter '${k}'`)
     if (n.code !== undefined) p.push(`'${id}': a section box has no code`)
     if (n.constants !== undefined || n.ranges !== undefined) p.push(`'${id}': a section box has no constants or ranges`)
+    if (n.section !== undefined) {
+        const S = n.section
+        if (!S || typeof S !== 'object' || Array.isArray(S)) p.push(`'${id}': a section box's settings are an object`)
+        else {
+            for (const k of Object.keys(S)) if (!(k in SECTION_DEFAULTS)) p.push(`'${id}': a section box has no setting '${k}'`)
+            if ('mode' in S && !SECTION_MODES.includes(S.mode)) p.push(`'${id}': a section box's mode is ${SECTION_MODES.map(m => `'${m}'`).join(' or ')}`)
+            if ('limitRays' in S && typeof S.limitRays !== 'boolean') p.push(`'${id}': a section box's limitRays is true or false`)
+        }
+    }
     for (const k of ['light', 'haze', 'warp', 'pattern', 'opticsRole', 'ownMaterial', 'join', 'joinBlend', 'joinShape'])
         if (n[k] !== undefined) p.push(`'${id}': a section box has no ${k}`)
     return p
@@ -74,10 +100,11 @@ export function sectionFit(box, margin = 0.1) {
 }
 
 /** THE CUT, AS THE SHADER MAKES IT (codegen.js sectionCut), for the tests: the scene's distance `d` at a point whose
- *  signed distance to the box is `box` (negative inside) -> { d, cut }: the distance after it, and whether the box's wall
+ *  signed distance to the box is `box` (negative inside), in `mode` -> { d, cut }: the distance after it, and whether the box's wall
  *  is the surface there (the section's material). */
-export function cutJS(d, box) {
-    return -box > d ? { d: -box, cut: true } : { d, cut: false }
+export function cutJS(d, box, mode = 'subtract') {
+    const c = mode === 'intersect' ? box : -box
+    return c > d ? { d: c, cut: true } : { d, cut: false }
 }
 /** A box's signed distance, half-sizes h, at q in its frame: what the shader computes (sdBox's). */
 export function boxDistJS(q, h) {

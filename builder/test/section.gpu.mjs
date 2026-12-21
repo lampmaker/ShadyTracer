@@ -105,7 +105,7 @@ M.addSectionBox(d, 'frame', { id: 'cut', transform: BT, size: { x: 0.8, y: 1, z:
 const cutMat = M.find(d, 'cut').node.material
 const matId = id => d.materials.findIndex(m => m.id === id) + 2          // codegen: 0 air, 1 the default, then the list
 
-function truth(p, withBox) {
+function truth(p, withBox, mode = 'subtract') {
     let s = { d: 1e7, m: 0 }, insideW = -1e7, a = 0
     for (const S of SHAPES) {
         const t = S.transform, v = t.scale * PRIM[S.prim](fromParent(t, p), S.params)
@@ -114,8 +114,8 @@ function truth(p, withBox) {
     }
     if (!withBox) return { ...s, a }
     const b = GT.scale * BT.scale * boxDistJS(fromParent(BT, fromParent(GT, p)), [0.4, 0.5, 0.6])
-    const c = cutJS(s.d, b)
-    return { d: c.d, m: c.cut ? matId(cutMat) : s.m, a: b < 0 ? 0 : a }
+    const c = cutJS(s.d, b, mode)
+    return { d: c.d, m: c.cut ? matId(cutMat) : s.m, a: (mode === 'intersect' ? b > 0 : b < 0) ? 0 : a }
 }
 
 /* points: random in a box round everything, and a line through the die along x (in, at and past the cut) */
@@ -126,14 +126,15 @@ for (let i = 0; i < 4000; i++) pts.push([rnd() * 4 - 2.2, rnd() * 2.4 - 1.2, rnd
 for (let i = 0; i <= 200; i++) pts.push([-0.6 + 1.4 * i / 200, 0.01, -0.1, 0])
 const dirs = pts.map(() => [0, 0, 1, 0])
 
-async function check(name, withBox, data) {
+async function check(name, withBox, data, mode = 'subtract') {
     const doc = structuredClone(d)
     if (!withBox) M.setEnabled(doc, 'cut', false)
+    M.setSection(doc, 'cut', { mode })
     const scene = generate(...M.generateArgs(doc, { data }))
     const out = await field(scene, pts, dirs)
     let worst = 0, mats = 0, media = 0, cutSeen = 0, at = null
     pts.forEach((p, i) => {
-        const t = truth(p, withBox), g = { d: out[3 * i], m: out[3 * i + 1], a: out[3 * i + 2] }
+        const t = truth(p, withBox, mode), g = { d: out[3 * i], m: out[3 * i + 1], a: out[3 * i + 2] }
         const e = Math.abs(g.d - t.d)
         if (e > worst) { worst = e; at = { p, t, g } }
         // the material and medium only where the answer is not a near tie (f32 against f64)
@@ -150,6 +151,23 @@ async function check(name, withBox, data) {
 for (const data of [false, true]) {
     await check(`${data ? 'as data' : 'codegen'}, cut`, true, data)
     await check(`${data ? 'as data' : 'codegen'}, the box hidden`, false, data)
+    await check(`${data ? 'as data' : 'codegen'}, intersect (version 33)`, true, data, 'intersect')
+}
+
+/* THE RAYS NOT LIMITED (version 33): the optics copy marches the whole scene, the render copy the cut one */
+{
+    const doc = structuredClone(d)
+    M.setSection(doc, 'cut', { limitRays: false })
+    const scene = generate(...M.generateArgs(doc))
+    const outO = await field({ ...scene, wgsl: scene.opticsWgsl }, pts, dirs)
+    const outR = await field(scene, pts, dirs)
+    let worstO = 0, worstR = 0
+    pts.forEach((p, i) => {
+        worstO = Math.max(worstO, Math.abs(outO[3 * i] - truth(p, false).d))
+        worstR = Math.max(worstR, Math.abs(outR[3 * i] - truth(p, true).d))
+    })
+    ok('rays not limited: the optics copy is the uncut scene at every point', worstO < 1e-5, `worst ${worstO}`)
+    ok('...and the picture\'s copy the cut one', worstR < 1e-5, `worst ${worstR}`)
 }
 
 /* the die is cut, not swallowed: on the line through it, a point inside the die and outside the box is the die's */

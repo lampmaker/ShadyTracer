@@ -123,7 +123,8 @@ the CI's list read from CLAUDE.md. *Read:* rtiow, pbr.
    overlapping ones), and why a group that is one shape of a join is joined by a hard union before it is folded;
    the section box (0.89.0) as the other way round: one subtraction applied to fold's answer, max(d, -box), which cuts
    each nested solid where it is where a group less a box would have made them one (section.js, codegen.js THE
-   CROSS-SECTION);
+   CROSS-SECTION), or (0.next) one intersection, max(d, box); and a cut the optics trace does not see, its copies of the
+   scene made without it;
    `warp(k)` and the twist's divisor √(1 + c²) against the map's largest stretch
    (c + √(c² + 4)) / 2 (the flat world's swirl, and a 3D plate measured by the test at 1.14); the noise relief raw,
    divided and with its shell, a ray rocking for 300 steps → scene_api.js, modifiers.js, codegen.js combine,

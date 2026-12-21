@@ -90,6 +90,18 @@ Each object is cut where it is, so an LED inside its dome, or a lens in its hold
 face. Doing the same by hand, a group of everything less a box, would make all of it one shape and the LED would vanish
 into the dome. Lights are cut too, but they still shine from their whole face, so the lighting is the lamp's as it is.
 
+Two settings in its Properties:
+
+- **mode**: *subtract* takes away what is inside the box, *intersect* keeps only what is inside it and takes away
+  everything outside. Intersect is for looking at one part of an assembly on its own, cut where the box's walls pass
+  through it.
+- **limit the rays**: on, the optics trace's rays (the Optics page: its detectors, charts and the rays drawn) meet the
+  scene as the box cuts it. Off, they go through the whole scene as built, and the cut is only what the picture shows:
+  you can look inside a lamp while its analysis stays the whole lamp's. The picture's own light follows the cut
+  either way.
+
+Each is a compile.
+
 ## Hiding, locking, copying
 
 - **The eye** hides a row. Normally hiding recompiles the scene without it. Turn on *instant hide / show* in the

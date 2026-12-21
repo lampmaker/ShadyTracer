@@ -1023,8 +1023,12 @@ export function generate(tree, opts = {}) {
     let hasLimiter = false
     { const go = n => { if (n?.kind === 'object' && n.opticsRole === 'limiter' && n.enabled !== false) hasLimiter = true; for (const c of n?.children || []) go(c) }
       if (!Array.isArray(tree)) go(tree) }
-    const optics = hasLimiter ? emitScene(tree, { ...opts, pick: false, optics: true }) : scene
-    const opticsPicked = hasLimiter ? emitScene(tree, { ...opts, pick: true, optics: true }) : picked
+    /* ...AND A SECTION BOX THAT DOES NOT LIMIT THE RAYS (version 33, section.js limitRays false) is the picture's alone: the
+       optics copies are made without it -- the render and pick copies' text but for the cut when there is no limiter,
+       whose uniforms (the box's frame and size) the render copy declares for both */
+    const uncut = !Array.isArray(tree) && tree.section?.limitRays === false
+    const optics = hasLimiter || uncut ? emitScene(tree, { ...opts, pick: false, optics: hasLimiter, uncut }) : scene
+    const opticsPicked = hasLimiter || uncut ? emitScene(tree, { ...opts, pick: true, optics: hasLimiter, uncut }) : picked
     /* HOW BIG IT IS, in scene units: the renderer sizes its surface tolerance from this
        (bounds.js sceneExtent, an estimate since objects are code; photometry.js derive) */
     const extent = Array.isArray(tree) ? null : sceneExtent(tree)
@@ -1243,8 +1247,10 @@ function emitWarps(e, warps, { uniforms, matConst }) {
   function, called as the last line of SDF in every copy -- codegen's and the records' walk alike (scenedata.js
   evaluatorWGSL `section`) -- so the picture, the pick, the optics trace and the bake all see the same cut:
     d' = max(d, -box)   the scene's distance with the box taken away, box its signed distance (negative inside);
-  where -box wins the box's wall is the surface, in the box's material, its normal by differences (a zero normal: the
-  surface kernel takes three differences of this same SDF). Inside the box the medium is the air's. Its frame is the chain
+    d' = max(d, box)    in intersect mode (version 33): only what is inside the box kept;
+  where the box's term wins the box's wall is the surface, in the box's material, its normal by differences (a zero normal: the
+  surface kernel takes three differences of this same SDF). Where the box took the solid away the medium is the air's.
+  A box that does not limit the rays (limitRays false) is left out of the optics copies (generate), the picture's alone. Its frame is the chain
   of xf_ uniforms of the box and the groups above it, its size a uniform of its own -- the names an object's would have,
   so moving or sizing it is a uniform written (demo.js liveValue), never a compile. A scene without one is the text it was.
 ======================================================================================================================*/
@@ -1263,8 +1269,12 @@ function emitSection(e, S, { uniforms, matConst }) {
     for (const g of S.chain) e.raw(`    q = xfPoint(q, ${T(g)}); s = s * ${T(g)}[3].w;`)
     e.raw(`    let b = abs(q) - 0.5 * UB.${size};`)
     e.raw('    let box = (length(max(b, VEC3(0.0))) + min(max(b.x, max(b.y, b.z)), 0.0)) * s;')
-    e.raw('    if (box < 0.0) { C.a = MAT_AIR; C.insideW = -1.0e7; }      // in the box: nothing, the air')
-    e.raw(`    if (-box > C.s.w) { C.s = VEC4(0.0, 0.0, 0.0, -box); C.m = ${matConst(S.material)}; }`)
+    // c > 0 where the box takes the solid away: inside it (subtract), outside it (intersect, version 33)
+    const inter = S.mode === 'intersect'
+    e.raw(inter ? '    let c = box;                     // intersect: only what is inside the box kept'
+                : '    let c = -box;                    // subtract: what is inside the box taken away')
+    e.raw(`    if (c > 0.0) { C.a = MAT_AIR; C.insideW = -1.0e7; }      // ${inter ? 'outside' : 'in'} the box: nothing, the air`)
+    e.raw(`    if (c > C.s.w) { C.s = VEC4(0.0, 0.0, 0.0, c); C.m = ${matConst(S.material)}; }`)
     e.raw('    return C;')
     e.raw('}')
 }
@@ -1291,7 +1301,7 @@ function emitSection(e, S, { uniforms, matConst }) {
    IN A CSG GROUP a hidden child is ABSENT, not an empty shape: its block and its combine are skipped, and a
    runtime flag makes the first VISIBLE child the base -- an empty shape as the base of a subtraction, or
    one side of an intersection, would have emptied the whole group. */
-function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, optics = false, liveVisibility = false, cull = 'dear', editing = null, data = false, carry = null, count = false, arrayWindow = true } = {}) {
+function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, optics = false, liveVisibility = false, cull = 'dear', editing = null, data = false, carry = null, count = false, arrayWindow = true, uncut = false } = {}) {
     /* `cull` (ONLY THE DEAR ONES below): 'dear', the builder's way since 0.34.0; 'all' and false the bench's alone. `true`
        meant every box until then, and the builder passed it -- refused rather than read as one or the other */
     if (cull !== 'dear' && cull !== 'all' && cull !== false)
@@ -1304,7 +1314,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
         tree = { id: 'root', kind: 'group', blend: 0, csg: false,
                  children: tree.filter(n => n.enabled !== false).map(n => ({ kind: 'object', ...n })) }
     // the cross-section box, when the scene has one shown (model.js toTree, section.js): THE CROSS-SECTION
-    const section = tree.section ?? null
+    const section = uncut ? null : tree.section ?? null
     /* NO scenes/common.js ANY MORE, and so none of its twelve material-override uniforms:
        a builder scene declares exactly the materials it has. */
     const uniforms = {}

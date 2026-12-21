@@ -90,8 +90,72 @@ function scene() {
     const d = scene()
     const f = JSON.parse(M.serialize(d)); f.version = 31
     const back = M.parse(JSON.stringify(f))
-    eq('a file of 31 is read, and is version 32 with nothing changed', [back.version, back.root.children.map(c => c.id)], [M.VERSION, ['dome', 'die', 'lamp']])
-    ok('version 32 is this one', M.VERSION === 32)
+    eq('a file of 31 is read, and is this version with nothing changed', [back.version, back.root.children.map(c => c.id)], [M.VERSION, ['dome', 'die', 'lamp']])
+    M.addSectionBox(d, 'root', { id: 'cut' })
+    const g = JSON.parse(M.serialize(d)); g.version = 32
+    const back32 = M.parse(JSON.stringify(g))
+    eq('a file of 32 with a box is read, its box subtracting and limiting the rays as 32\'s did',
+        [back32.version, M.sectionSettings(M.find(back32, 'cut').node)], [M.VERSION, { mode: 'subtract', limitRays: true }])
+    ok('version 33 is this one', M.VERSION === 33)
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+// its two settings (version 33): subtract or intersect, and whether the optics trace's rays meet the cut
+//----------------------------------------------------------------------------------------------------------------------
+{
+    const d = scene()
+    M.addGroup(d, 'root', { id: 'frame', label: 'frame', transform: T([1, 2, 3], [0, 0, 30], 2) })
+    M.addSectionBox(d, 'frame', { id: 'cut', transform: T([0.5, 0, 0], [10, 0, 0], 1.5), size: { x: 2, y: 3, z: 4 } })
+    const box = () => M.find(d, 'cut').node
+    eq('a new box subtracts and limits the rays, nothing stored', [M.sectionSettings(box()), box().section], [{ mode: 'subtract', limitRays: true }, undefined])
+    const sub = generate(...M.generateArgs(d))
+    M.setSection(d, 'cut', { mode: 'intersect' })
+    eq('intersect set, and stored', box().section, { mode: 'intersect' })
+    const fn = t => t.slice(t.indexOf(`fn ${SECTION_FN}(`), t.indexOf('\n}', t.indexOf(`fn ${SECTION_FN}(`)))
+    for (const data of [false, true]) {
+        const sc = generate(...M.generateArgs(d, { data }))
+        const how = data ? 'as data' : 'codegen'
+        ok(`${how}: intersect cuts with the box's own distance`, /let c = box;/.test(fn(sc.wgsl)) && !/let c = -box;/.test(fn(sc.wgsl)), fn(sc.wgsl))
+        ok(`${how}: ...in the pick and optics copies too`, /let c = box;/.test(fn(sc.pickWgsl)) && /let c = box;/.test(fn(sc.opticsWgsl)))
+    }
+    ok('subtract cuts with its negative', /let c = -box;/.test(fn(sub.wgsl)))
+    const back = M.parse(M.serialize(d))
+    eq('...saved and read back', back.root.children.find(c => c.id === 'frame').children[0].section, { mode: 'intersect' })
+    M.setSection(d, 'cut', { mode: 'subtract' })
+    eq('back to subtract: nothing stored, the text the one it was', [box().section, generate(...M.generateArgs(d)).wgsl === sub.wgsl], [undefined, true])
+    throws('a mode that is neither refused', () => M.setSection(d, 'cut', { mode: 'union' }), /mode/)
+    throws('...a setting it has not', () => M.setSection(d, 'cut', { colour: 1 }), /no setting/)
+    throws('...limitRays not true or false', () => M.setSection(d, 'cut', { limitRays: 'no' }), /limitRays/)
+    throws('...and on anything but a section box', () => M.setSection(d, 'dome', { mode: 'intersect' }), /not a section box/)
+    eq('...each refusal changing nothing', box().section, undefined)
+
+    // the rays not limited: the optics copies uncut, the picture's and the pick's cut
+    M.setSection(d, 'cut', { limitRays: false })
+    const none = structuredClone(d); M.find(none, 'frame').node.children = []
+    for (const data of [false, true]) {
+        const sc = generate(...M.generateArgs(d, { data }))
+        const plain = generate(...M.generateArgs(none, { data }))
+        const how = data ? 'as data' : 'codegen'
+        ok(`${how}, rays not limited: the picture and the pick cut`, sc.wgsl.includes(`fn ${SECTION_FN}(`) && sc.pickWgsl.includes(`fn ${SECTION_FN}(`))
+        ok(`${how}: ...the optics copies not, neither of them`, !sc.opticsWgsl.includes(SECTION_FN) && !sc.opticsPickWgsl.includes(SECTION_FN))
+        ok(`${how}: ...each the text of the scene without the box`, sc.opticsWgsl === plain.wgsl && sc.opticsPickWgsl === plain.pickWgsl)
+        ok(`${how}: ...the box's uniforms declared by the render copy, for all of them`, sc.uniforms[uniformName('cut', 'size')]?.type === 'vec3<f32>')
+    }
+    M.addObject(d, 'root', { id: 'stop', primitive: 'sphere', material: 'grey', transform: T([4, 0, 0]) })
+    M.setOpticsRole(d, 'stop', 'limiter')
+    M.setFeatures(d, { analysis: true })
+    {
+        const sc = generate(...M.generateArgs(d))
+        ok('with a ray limiter too: its optics copies have the limiter and no cut',
+            sc.opticsWgsl !== sc.wgsl && !sc.opticsWgsl.includes(SECTION_FN) && /node stop/.test(sc.opticsWgsl))
+    }
+    M.setSection(d, 'cut', { limitRays: true })
+    {
+        const sc = generate(...M.generateArgs(d))
+        ok('...and limiting the rays again, the limiter\'s optics copies cut', sc.opticsWgsl.includes(`fn ${SECTION_FN}(`) && sc.opticsPickWgsl.includes(`fn ${SECTION_FN}(`))
+    }
+    const t = M.toTree(d)
+    eq('codegen\'s tree carries both settings', [t.section.mode, t.section.limitRays], ['subtract', true])
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -148,6 +212,20 @@ function scene() {
         if (b > 0 && d > 0) worst = Math.max(worst, cutJS(d, b).d - d)
     }
     eq('outside the box and outside every solid, the cut changes nothing', worst, 0)
+    // INTERSECT: only what is inside the box kept
+    eq('intersect, outside the box in a solid: the wall, cut', cutJS(-0.5, boxDistJS([1.5, 0, 0], h), 'intersect'), { d: 0.5, cut: true })
+    eq('...inside it, in a solid nearer its own surface than the wall: that surface', cutJS(-0.1, boxDistJS([0.5, 0, 0], h), 'intersect'), { d: -0.1, cut: false })
+    eq('...inside it, in a solid deeper than the wall is near: the wall, the cut face', cutJS(-0.8, boxDistJS([0.5, 0, 0], h), 'intersect'), { d: -0.5, cut: true })
+    eq('...inside it, in air: the scene as it was', cutJS(0.2, boxDistJS([0, 0, 0], h), 'intersect'), { d: 0.2, cut: false })
+    let worstI = 0
+    for (let i = 0; i < 2000; i++) {
+        const q = [Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3], d = Math.random() * 4 - 2
+        const b = boxDistJS(q, h)
+        if (b < 0 && d > 0) worstI = Math.max(worstI, cutJS(d, b, 'intersect').d - d)
+        // never above the larger of the two distances (a lower bound where each is): max(d, box) exactly
+        worstI = Math.max(worstI, Math.abs(cutJS(d, b, 'intersect').d - Math.max(d, b)))
+    }
+    eq('intersect: inside the box and outside every solid it changes nothing, and it is max(d, box) everywhere', worstI, 0)
 }
 
 //----------------------------------------------------------------------------------------------------------------------
