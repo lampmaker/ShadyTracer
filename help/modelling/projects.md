@@ -27,7 +27,28 @@ writes at once, if you like to press it.
 - Right-click a row in the tree to copy or move it to another scene.
 - A second browser tab on the same project works on its own copy, so two tabs never overwrite each other.
 
-The browser's storage is per browser and per computer. To move work elsewhere or keep a backup, export it to a file.
+The browser's storage is per browser and per computer. To move work elsewhere or keep a backup, export it to a file,
+or keep the project in a folder on your PC (below).
+
+## Projects on this PC
+
+In Chrome and Edge the Project panel has a second list, **Projects on this PC**: a folder you choose once, where each
+project is one `.json` file, the same file *Export ▸ Project file* writes. The files are yours: they are backed up
+with the disk, can go in git or a synced folder, and are read by *Import from file…* anywhere. A project file you put
+in the folder yourself is listed too. Firefox and Safari cannot give a page a folder, so they show only the browser's
+list.
+
+- **Choose a folder…** asks which folder, and for leave to write in it. After the browser restarts it asks again: a
+  click on **Allow** in the panel (Chrome's *Allow on every visit* stops that).
+- **+ New project here** makes a project in the folder. A project's **⋯ › Move to this PC** puts any project there,
+  the one you are working on too, and **Move to this browser** takes it back. The file is renamed with the project
+  and deleted with it (**Delete file…** asks first).
+- Your edits are written to the file as you make them. The camera is kept beside it and written in with the next
+  edit, with **Ctrl S**, or when you open another project.
+- If the file is changed by something else (another browser, a synced copy, an editor), it is not written over: the
+  status bar says so, and opening the project again from the panel shows the version on the disk.
+- The page on `localhost` and the one on the web keep separate browser storage, but can use the same folder: then
+  both see the same projects.
 
 ## Files
 

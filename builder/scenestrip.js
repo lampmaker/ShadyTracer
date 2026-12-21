@@ -70,7 +70,8 @@ export function sceneMenuItems({ BUILDER, ops, key, open, exportScene, off = fal
     const to = move => {
         const list = (projects ?? []).filter(m => !m.here)
         if (!list.length) return [{ label: 'no other project: + New project makes one', off: true }]
-        return list.map(m => ({ label: m.name, off: m.elsewhere, run: () => send(key, m, { move }),
+        /* a project in the folder on this PC (workspace/folder.js) named so: a browser's and a folder's may share a name */
+        return list.map(m => ({ label: m.where === 'folder' ? `${m.name} (this PC)` : m.name, off: m.elsewhere, run: () => send(key, m, { move }),
             title: m.elsewhere ? 'Another tab has it open: close it there first' : move ? `Into '${m.name}', and out of this one (Ctrl+Z puts it back here)` : `A copy into '${m.name}'; this one stays` }))
     }
     return [

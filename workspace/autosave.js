@@ -85,12 +85,14 @@ export function createAutosave({ store, read, local = null, now = () => Date.now
                 if (T.id !== wrote) return true
                 last = { revision: r.revision, session }
                 try { local?.removeItem(KEY + T.id) } catch { }
-                if (failed) say('saved in the browser again')
+                if (failed) say('saved again')
                 failed = false
                 return true
             } catch (e) {
-                console.error('[autosave]', e)
-                if (!failed) say(`NOT saved in the browser: ${e.message} -- File › Export ▸ Project file keeps a copy`)
+                /* said once, until a save works again: a refusal that lasts (a folder's file changed on the disk) would
+                   otherwise be logged every second */
+                if (!failed) console.error('[autosave]', e)
+                if (!failed) say(`NOT saved: ${e.message} -- File › Export ▸ Project file keeps a copy`)
                 failed = true
                 return false
             } finally { busy = null; done() }
@@ -112,6 +114,8 @@ export function createAutosave({ store, read, local = null, now = () => Date.now
 /** WHAT A PAGE FLUSHED AS IT WENT (createAutosave flush), written into the store if it is newer than what the store
  *  has; the flush is removed either way. Resolves true when it wrote something. */
 export async function recover(store, local, id) {
+    /* a project in a folder this page may not use yet (folder.js): the flush stays until it can be written */
+    if (store.reachable && !store.reachable(id)) return false
     let raw = null
     try { raw = local?.getItem(KEY + id) } catch { }
     if (!raw) return false

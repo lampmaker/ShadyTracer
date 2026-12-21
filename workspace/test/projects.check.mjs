@@ -21,6 +21,9 @@
 //   - the Project panel: which project is here and which elsewhere, rename, duplicate, download, open, delete asking, new,
 //     import; this project's scenes opened from it, an example added; a scene copied to another project by its ⋯ and
 //     moved there by a drop with Shift (0.next), not to one another tab has, the last one not moved
+//   - Projects on this PC (0.next): the origin's private file system as the folder (the picker is a person's to answer):
+//     chosen, the project open here moved into it and saved there, its camera by Ctrl+S, a file put there by hand listed,
+//     one changed on the disk not written over, a new project there, one moved back, a file deleted
 // What any of it looks like on the user's screen is the user's to judge.
 //
 // OPTIONAL, AND LOUD ABOUT IT, as lib/shell/test/example.check.mjs is: it needs Playwright's Chromium.
@@ -568,7 +571,78 @@ r = await p.$$eval('.shell-dropdown .shell-item', e => e.filter(x => x.querySele
 ok('...the last scene: Move to project greyed', r.length === 1 && r[0], JSON.stringify(r))
 await p.keyboard.press('Escape')
 
-ok('no page errors', errs.length === 0, errs.join('\n      '))
+// ---- PROJECTS ON THIS PC (0.next): a folder of files -- the origin's private file system standing in for the one chosen
+const disk = () => p.evaluate(async () => { const d = await CHECK.opfs(), out = {}; for await (const h of d.values()) if (h.kind === 'file') out[h.name] = await (await h.getFile()).text(); return out })
+const fhead = () => p.evaluate(() => [...document.querySelectorAll('#pv .shell-pv-h')].map(h => h.textContent))
+await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(300)
+ok('Projects on this PC: offered, no folder yet, a button to choose one', (await fhead()).includes('Projects on this PC') && !!(await p.$('#pv .shell-proj-btn:has-text("Choose a folder…")')))
+await p.click('#pv .shell-proj-btn:has-text("Choose a folder…")')
+await p.waitForSelector('#pv .shell-proj-btn:has-text("+ New project here")', { timeout: 4000 }).catch(() => { })
+ok('...chosen: + New project here, and nothing in it yet', (await p.evaluate(() => CHECK.FOLDER.state)) === 'granted' && /No project in this folder yet/.test(await p.textContent('#pv .shell-pv-side')))
+await pmenu('filed', 'Move to this PC'); await pick('Move to this PC')
+await p.waitForFunction(() => CHECK.SESSION.info().id?.startsWith('f'), null, { timeout: 4000 }).catch(() => { })
+await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(400)
+r = { info: await p.evaluate(() => CHECK.SESSION.info()), files: Object.keys(await disk()), browser: await p.evaluate(async () => (await CHECK.SESSION.list()).filter(m => m.where !== 'folder').map(m => m.name)),
+      meta: await p.textContent('#pv .shell-pv-meta') }
+ok('the project open here moved to the PC: a file in the folder, gone from the browser, still worked on here',
+   r.info.name === 'filed' && r.files.includes('filed.json') && !r.browser.includes('filed') && /saved to projects\/filed\.json/.test(r.meta), JSON.stringify(r))
+await p.evaluate(() => CHECK.tree.sceneOps.add()); await settle(p)
+ok('...an edit: into the file', /"New scene"/.test((await disk())['filed.json'] ?? ''))
+await p.evaluate(() => CHECK.RT.applyView({ camera: { distance: 42 } })); await settle(p)
+let fileNow = (await disk())['filed.json']
+ok('...the camera turned: beside the file, not written into it', !/"distance": 42/.test(fileNow))
+await p.keyboard.press('Escape')
+await p.evaluate(() => CHECK.SESSION.saveNow())
+ok('...Ctrl+S: the camera into the file', /"distance": 42/.test((await disk())['filed.json']))
+// a file put there by hand is a project too; one changed on the disk is not written over
+await p.evaluate(async () => {
+    const d = await CHECK.opfs(), h = await d.getFileHandle('By hand.json', { create: true }), w = await h.createWritable()
+    await w.write(CHECK.P.serialize(CHECK.P.createProject([CHECK.P.blankScene('Handmade')]))); await w.close()
+})
+await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(400)
+ok('a file put in the folder by hand: listed under it', await p.evaluate(() => [...document.querySelectorAll('#pv .shell-proj-name')].some(e => e.firstChild.textContent === 'By hand')))
+await p.evaluate(async () => {
+    const d = await CHECK.opfs(), h = await d.getFileHandle('filed.json'), t = await (await h.getFile()).text()
+    await new Promise(r => setTimeout(r, 20))
+    const w = await h.createWritable(); await w.write(t.replace('"New scene"', '"Changed on the disk"')); await w.close()
+})
+await p.evaluate(() => CHECK.tree.sceneOps.add()); await settle(p)
+r = { file: (await disk())['filed.json'], said: await p.evaluate(() => CHECK.T.said.slice(-3).join(' | ')) }
+ok('a file changed on the disk: not written over, and said', /Changed on the disk/.test(r.file) && /changed on the disk/.test(r.said), r.said)
+// + New project here, then the first one moved back to the browser
+await p.click('#pv .shell-proj-btn:has-text("+ New project here")')
+await p.waitForFunction(() => CHECK.SESSION.info().name === 'New project' && CHECK.SESSION.info().id?.startsWith('f'), null, { timeout: 4000 }).catch(() => { })
+ok('+ New project here: a file, opened here', (await p.evaluate(() => CHECK.SESSION.info().id?.startsWith('f'))) && 'New project.json' in await disk())
+await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(400)
+// a scene copied into a project on this PC, named so in the menu
+const filedId = await p.evaluate(async () => (await CHECK.SESSION.list()).find(m => m.name === 'filed').id)
+const filedBefore = await scenesOf(filedId)
+k = await cardKey('New scene')
+await p.hover(`#pv .shell-pv-card[data-key="${k}"]`)
+await p.click(`#pv .shell-pv-card[data-key="${k}"] .shell-pv-more`)
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("Copy to project"))', 'mouseup')
+await p.dispatchEvent('.shell-dropdown .shell-item:has(.shell-label:text-is("filed (this PC)"))', 'mouseup')
+await p.waitForFunction(() => /copied 'New scene' into filed/.test(CHECK.T.said.at(-1)), null, { timeout: 4000 }).catch(() => { })
+r = await scenesOf(filedId)
+ok('Copy to project ▸ "filed (this PC)": the scene into its file', r.length === filedBefore.length + 1 && r.at(-1) === 'New scene' && /"New scene"/.test((await disk())['filed.json']), JSON.stringify(r))
+await pmenu('filed', 'Move to this browser'); await pick('Move to this browser')
+await p.waitForFunction(() => CHECK.T.said.at(-1) === 'moved filed into this browser', null, { timeout: 4000 }).catch(() => { })
+r = { files: Object.keys(await disk()), back: await p.evaluate(async () => (await CHECK.SESSION.list()).find(m => m.name === 'filed')?.where) }
+ok('...and the other moved back to the browser: its file gone, the disk\'s version with it', r.back === 'browser' && !r.files.includes('filed.json')
+   && await p.evaluate(async () => { const m = (await CHECK.SESSION.list()).find(m => m.name === 'filed'); return (await CHECK.store.read(m.id)).workspace.project.scenes.some(s => s.doc.title === 'Changed on the disk') }), JSON.stringify(r))
+await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(300)
+await pmenu('By hand', 'Delete file…'); await pick('Delete file…')
+ok('Delete file… asks, naming the disk', /Delete its file from the disk/.test(await p.textContent('#pv .shell-proj-q')))
+await p.click('#pv .shell-proj-btn.danger')
+await p.waitForTimeout(300)
+ok('...and deletes the file', !('By hand.json' in await disk()))
+// the next visit: the folder kept; asked again (the browser's private folder is always granted, so the question is stood in)
+await p.evaluate(async () => { await CHECK.FOLDER.load(); return CHECK.FOLDER.state })
+ok('the folder kept for the next visit', (await p.evaluate(async () => { const F = CHECK.FOLDER; await F.load(); return [F.state, F.name] })).join() === 'granted,projects')
+
+/* the one error this check causes on purpose: the autosave refusing to write over the file changed on the disk */
+const expected = e => /\[autosave\] Error: 'filed\.json' was changed on the disk/.test(e)
+ok('no page errors', errs.filter(e => !expected(e)).length === 0, errs.join('\n      '))
 await b.close()
 server.close()
 console.log(failed ? `\n${failed} FAILED` : '\nall pass')
