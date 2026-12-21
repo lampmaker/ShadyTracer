@@ -15,7 +15,7 @@
 // with live visibility off and on, fingerprinted: sha256 of the render, pick and optics texts, the uniforms, the
 // tags. cases.json's render texts are kept whole (cases.*.wgsl), so a failure can show the first line that moved.
 //
-// REFROZEN FOR THE PICK COPIES (0.next): a CSG group's shapes capture their tags apart (scene_api.js tagChildIn), so
+// REFROZEN FOR THE PICK COPIES (0.89.0): a CSG group's shapes capture their tags apart (scene_api.js tagChildIn), so
 // every pickWgsl and opticsPickWgsl with a CSG group moved and nothing else did -- no render text, uniform or tag list
 // (cases.json untouched). Agreed with the change: a limiter over a face a CSG group cut away let rays through.
 //

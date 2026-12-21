@@ -1,5 +1,5 @@
 //======================================================================================================================
-// A RAY LIMITER STOPS WHAT REACHES IT (0.next), through the optics module and the builder's own scene on Dawn. The user
+// A RAY LIMITER STOPS WHAT REACHES IT (0.89.0), through the optics module and the builder's own scene on Dawn. The user
 // (2026-12-21): "rays that escape are not stopped" by a rectangle limiter, around a TIR collimator. Two causes, each
 // checked here with the fix and found broken without it:
 //   - A FACE A CSG GROUP CUT AWAY named its shape at a hit on the limiter lying in its plane: every shape of a group

@@ -1436,7 +1436,7 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
     /* `extend`: the list the batches past the room extend (OVER): the round's own hits by default, Live's added-up
        list when the round adds to it with no room left, null for none (a round adding to a list it has room in: those
        few batches are left out, as before, and the next round extends the list it fills) */
-    /* `seed` (0.next): a run's rays drawn from a fixed seed (index.js O.run), a script's to ask for (O.analyse); ▶ Run and
+    /* `seed` (0.89.0): a run's rays drawn from a fixed seed (index.js O.run), a script's to ask for (O.analyse); ▶ Run and
        Live never do -- Live's rounds on one seed would be one round counted again and again */
     const traceRound = async ({ live = false, room = mapHitsMax(), extend, seed = null } = {}) => {
         const scene = RT.scene
@@ -1646,7 +1646,7 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
         return O.analysisSetup()
     }
     /** Run the analysis (with `setup` first, as setupAnalysis takes it) and resolve with what it found (O.analysis). Throws
-     *  what the trace throws, and while Live is on or another analysis runs. `{ seed }` (0.next): this run's rays drawn
+     *  what the trace throws, and while Live is on or another analysis runs. `{ seed }` (0.89.0): this run's rays drawn
      *  from that whole number, the same rays every run that gives it -- for this run only, kept by no setting. */
     O.analyse = async (setup = null, { seed = null } = {}) => {
         if (setup) O.setupAnalysis(setup)

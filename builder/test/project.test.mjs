@@ -462,7 +462,7 @@ const standIn = (cam0, exposure0 = { exposureEV: 15, autoExposure: 1 }) => {
     } finally { console.log = log; console.warn = warn }
 }
 {
-    /* AN ADD-IN'S DATA IN THE SCENE (0.next, model.js ADDINS): checked and copied by the model; out of the history's text
+    /* AN ADD-IN'S DATA IN THE SCENE (0.89.0, model.js ADDINS): checked and copied by the model; out of the history's text
        and carried across a restore; in a duplicate, a scene file and a project file; through the real builder kept into
        the scene SHOWN, no undo step but a save revision, an undo leaving it, each scene its own, listeners told when
        another is shown, taken away and not brought back by a kept copy */

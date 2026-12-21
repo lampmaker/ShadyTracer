@@ -1040,7 +1040,7 @@ export function generate(tree, opts = {}) {
     opticsPicked.tags.forEach((id, k) => { if (roleIds.has(id)) (k + 1 < OPT_TAG_LIMIT ? detectorTags : tooFar).push(k + 1) })
     const opticsProblem = tooFar.length ? `${tooFar.length} detector(s) or limiter(s) past the ${OPT_TAG_LIMIT - 1}th object the optics trace can tell apart: move them up the tree` : null
     if (opticsProblem) console.warn(`[codegen] ${opticsProblem}`)
-    /* ...AND HOW FAR OUT THEY REACH (0.next), in scene units: the farthest corner from the origin of any of their estimated
+    /* ...AND HOW FAR OUT THEY REACH (0.89.0), in scene units: the farthest corner from the origin of any of their estimated
        boxes (bounds.js estimateBox: a guess from their sizes, not a measurement). A ray outside the scene's radius and
        heading out is called escaped by the march (wavefront.js LEFT THE SCENE) and never meets anything again, so a
        limiter or a detector past the radius stopped nothing: every ray went through it as if it were not there (the

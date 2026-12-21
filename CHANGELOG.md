@@ -16,6 +16,65 @@ for example "ShadyTracer 0.1.0 · 1819ac6 (main)". So no hash is written here.
 **Each entry** says what changed and **what to look at**: what only the user's card or eye can confirm,
 as PLAN.md does.
 
+## 0.89.0 — 2026-12-21
+
+**An add-in can keep its own data in the scene** (`st.scene`, docs/ADDINS.md). `st.scene.set(value)` keeps plain JSON
+under `addins.<id>` in the scene shown, `st.scene.get()` reads it back, and `st.scene.onShown(fn)` says when another
+scene is shown. The data is saved with the scene and goes wherever it goes: a project, an exported scene, a copy. An
+optimiser's properties and targets, which name this scene's nodes, now travel with the scene instead of staying in
+one browser. It is not an undo step, as a scene's script is not. The scene format's version is unchanged: a page that
+predates this carries the data along unread.
+
+**What to look at:** nothing changes on the page without an add-in that uses it. With one, save a project, reload,
+and its data should be there; export the scene and load the file in another browser, and it should be there too.
+
+**A ray limiter stops every ray that reaches it.** Two ways it let rays through, both found by tracing a rectangle
+limiter over the TIR collimator on the real optics trace (`builder/test/limiter.gpu.mjs`):
+
+- **Over a face a CSG group cut away.** Every shape of a CSG group used to name itself as "what was hit" wherever its own
+  surface was nearest, even where the group had cut that surface away. A limiter lying in such a plane (the collimator's
+  rim cylinder has its top at z = 60) lost about a third of its hits to the hidden face: that face is no limiter, so the
+  ray was reflected off the limiter's material instead of stopped. Now each shape of a CSG group is asked apart, and the
+  group keeps the one that makes its surface there, by the same rule as its material (codegen and the scene as data).
+  The same answer serves clicking an object in the view and the measured bounding boxes, which now see only real
+  surfaces too. The pick copies' text changed for every scene with a CSG group (the golden shaders refrozen for them;
+  no render text moved).
+- **Past the scene's radius.** A ray outside the scene's radius and heading out counts as escaped and meets nothing
+  again, so a limiter or detector beyond the radius did nothing at all. The optics trace now marches out to at least
+  the farthest limiter or detector (an estimate from their sizes, with 5 % to spare); the picture keeps the radius it has.
+
+**What to look at:** a scene with a ray limiter, the rays overlay on: no ray should go on past the limiter, nor bounce back
+off it -- whether the limiter lies in the plane of a cut-away face or beyond the scene's radius. Clicking a part of a CSG
+group in the view should still select the part whose face it is.
+
+**An analysis can be run on a fixed seed.** `optics.run(setup, { seed: 7 })` in a script (and an add-in's
+`st.script`) draws every batch's rays from that whole number, so two runs of an unchanged scene read the same numbers,
+and two settings compared on one seed differ by the settings, not by the draw. That is what an optimiser needs: until
+now every batch drew a fresh seed from `Math.random` (`lib/pathtracer/optics/index.js`), so a merit read twice was two
+numbers. The batches of a seeded run still differ from one another, so their spread is still the error bar. ▶ Run and
+Live never use one: Live's rounds on one seed would be one round counted again. The seed is for that run alone; no
+setting keeps it.
+
+**What to look at:** in the Script panel, run `const a = await optics.run(null, { seed: 1 }); const b = await
+optics.run(null, { seed: 1 }); log(a.totals.detected, b.totals.detected)` on a scene with a detector. The two numbers
+should be identical, and a third run without a seed should differ from them by about the error bar. If they are not
+identical on your card, the trace is not deterministic there, and that is worth knowing before an optimiser leans on it.
+
+**A section box cuts the scene open.** **+** › *Section box* adds a box (model version 32): everything solid inside it is
+taken away, and where its walls pass through a solid they are that solid's cut face, in the box's own material -- a matte
+red *cross-section* material, made the first time, or any other. It cuts each object where it is, after every object has
+folded into the scene's answer (codegen.js THE CROSS-SECTION, `max(d, -box)`), so an object inside another (the LED die in
+its dome) keeps its own cut face instead of vanishing into a union, as a group of everything less a box would make it.
+Every build has it -- codegen, as data, baked, the pick, the optics trace -- and its place and size are uniforms, so moving
+or stretching it is live. Hidden, the scene is the text it was without one. Lights are cut in the picture but still shine
+from their whole face. A file of version 31 reads unchanged; a builder of 31 refuses a file of 32.
+
+**What to look at:** open a scene with something inside something else (the TIR collimator, or the optics test's lamp),
+**+** › *Section box*. Is the +x half gone, with red faces where the solids were cut, the die inside the dome cut too
+and not swallowed? Drag the box and stretch it with the gizmo's cubes: does the cut follow at once, without a compile?
+Change its material in its Properties, and hide it with the eye: is the scene whole again? Glass cut open: the cut face
+is opaque, so light that went through the glass's removed half now meets red -- say whether that reads right to you.
+
 ## 0.88.0 — 2026-11-25
 
 **Add-ins: modules from outside this repository, loaded into the page as it starts** (`lib/addins/`,

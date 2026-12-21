@@ -142,7 +142,7 @@ const withUsedPictures = p => p?.scenes?.some(s => s.doc?.images) ? { ...p, scen
 /* ...AND ITS PICTURES (version 29, builder/images.js): megabytes each, which a snapshot a step would carry, and which no
    undo needs to take away -- the step undoes the slot that names one. A picture's entry never changes once made, so it
    is carried by reference, not copied (carryCopy). */
-/* ...AND WHAT AN ADD-IN KEEPS IN THE SCENE (0.next, model.js ADDINS): its own state, kept as it changes, which an undo of
+/* ...AND WHAT AN ADD-IN KEEPS IN THE SCENE (0.89.0, model.js ADDINS): its own state, kept as it changes, which an undo of
    the scene's edits must not take back, as the script's lines are not. */
 export const OUTSIDE_HISTORY = Object.freeze(['view', 'timeline', 'script', 'images', 'addins'])
 const carryCopy = (k, v) => k === 'images' ? { ...v } : structuredClone(v)

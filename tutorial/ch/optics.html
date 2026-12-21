@@ -201,7 +201,7 @@
       <p><strong>The same rays on purpose.</strong> Every batch draws its rays from a seed of its own, so two analyses of
         an unchanged scene read two slightly different numbers, each within its error bar. An optimiser comparing two
         settings would then compare the draw as much as the settings. A script can give a run a seed
-        (<code>optics.run(setup, { seed })</code>, version 0.next): each batch's seed is then worked out from it and the
+        (<code>optics.run(setup, { seed })</code>, version 0.89.0): each batch's seed is then worked out from it and the
         batch's number, so the same seed traces the same rays and the batches still differ from one another, which keeps
         their spread an error bar (<code>lib/pathtracer/optics/index.js</code>, <code>seedFor</code>). ▶ Run and Live
         never use one.</p>

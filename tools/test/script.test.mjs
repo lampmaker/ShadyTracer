@@ -256,7 +256,7 @@ const api = (signal = new AbortController().signal) => makeScriptApi({ PARAMS, R
     const r = await A.optics.run({ rays: 2e5, from: 'escaped' })
     eq('optics.run hands the pane its setup and reads what it found', [asked.at(-1), Math.round(r.peak().I)], [{ rays: 2e5, from: 'escaped' }, I0])
     await A.optics.run(null, { seed: 42 })
-    eq('...a seed (0.next) handed on for that run alone, and none when none is given', [runOpts.at(-2), runOpts.at(-1)], [undefined, { seed: 42 }])
+    eq('...a seed (0.89.0) handed on for that run alone, and none when none is given', [runOpts.at(-2), runOpts.at(-1)], [undefined, { seed: 42 }])
     eq('optics.last is the pane\'s last', A.optics.last().rays, 4e6)
     await throws('a page with no Analysis pane says so', () => makeScriptApi({ PARAMS, RT }).optics.run(), /no Analysis pane/)
 }

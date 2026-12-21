@@ -180,7 +180,7 @@ export const FORMAT = 'raytracer-scene'
    whether light sampling aims at the sun. v30to31: sunOutside = 1.28 x sunIlluminance (128 klx above the air for the
    old default's 100 klx: the new model's own figure at the default sun is 91 klx), the sky's setting dropped. A
    builder of 30 refuses a file of 31 rather than read its environment without a sun. */
-/* 32: A CROSS-SECTION BOX (0.next; builder/section.js; the user, 2026-12-21): an object of type 'section', a size and a
+/* 32: A CROSS-SECTION BOX (0.89.0; builder/section.js; the user, 2026-12-21): an object of type 'section', a size and a
    material, which cuts everything solid inside it away -- the box's walls the cut faces, in its material. One a scene.
    Nothing in a version 31 file changes; a builder of 31 refuses a file of 32 (an object type it does not know), rather
    than drop the box on its first save. */
@@ -2873,7 +2873,7 @@ export function setScript(doc, text) {
 }
 
 /*======================================================================================================================
-  AN ADD-IN'S OWN DATA IN THE SCENE (0.next; lib/addins/api.js st.scene, docs/ADDINS.md). The user, 2026-12-21, of an
+  AN ADD-IN'S OWN DATA IN THE SCENE (0.89.0; lib/addins/api.js st.scene, docs/ADDINS.md). The user, 2026-12-21, of an
   optimiser add-in: "kan de scene ook alle optimizer parameters etc opslaan?" -- its properties, targets and settings
   are about this scene's nodes ('scene/n11/focal' names a node id, unique only within its document, as a script's do),
   so they belong in the scene's file, where they travel with it, and not in one browser's storage.
