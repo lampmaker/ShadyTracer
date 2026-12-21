@@ -122,6 +122,7 @@
         import { createTabs } from './workspace/tabs.js'
         import { createAutosave, recoverAll } from './workspace/autosave.js'
         import { createSession } from './workspace/session.js'
+        import { createFolderPlace, combineStores, indexedDbKv, memoryKv } from './workspace/folder.js'
         import { installProjectView, fileName as projectFileName } from './workspace/projectview.js'
         import { ask } from './workspace/ask.js'
         import { createScenePics, indexedDbPics, memoryPics, startCapture } from './workspace/scenepics.js'
@@ -463,7 +464,13 @@
             projectBackend = memoryProjects();
             storeNote = 'this browser refused storage: the work lasts this visit (File › Export ▸ Project file keeps it)';
         }
-        const PROJECTS = createProjectStore({ backend: projectBackend });
+        /* PROJECTS ON THIS PC (workspace/folder.js, 0.next): the folder chosen once, its projects listed with the browser's
+           while the browser lets this page use it -- which after a restart takes a click in the Project panel */
+        const FOLDER = window.FOLDER = createFolderPlace({ kv: storeNote ? memoryKv() : indexedDbKv() });
+        try { await FOLDER.load(); } catch (e) { console.warn('[folder] not read:', e?.message); }
+        const folderNote = FOLDER.state === 'prompt' || FOLDER.state === 'denied'
+            ? `the projects in the folder '${FOLDER.name}' wait for a click: File › Projects…, Allow` : null;
+        const PROJECTS = combineStores({ browser: createProjectStore({ backend: projectBackend }), folder: () => FOLDER.store });
         /* THE SCENES' PICTURES (workspace/scenepics.js, 0.63.0): the last picture each scene had, and how long it took to open,
            for its card -- a database of their own, or memory where the browser refuses storage */
         const PICS = window.PICS = createScenePics({ backend: storeNote ? memoryPics() : indexedDbPics() });
@@ -831,7 +838,7 @@
             const i = SESSION.info();
             savedEl.textContent = i.copy && !i.id ? 'not saved yet' : '✓ saved';
             savedEl.title = i.copy && !i.id ? `This tab's copy of '${i.copy}': kept as a project of its own once something in it changes`
-                : `Kept in this browser as it changes${savedAt ? `; last written ${new Date(savedAt).toLocaleTimeString()}` : ''}. A file is the backup: File › Export ▸ Project file`;
+                : `${i.id?.startsWith('f') ? `Kept in the folder '${FOLDER.name}' as it changes` : 'Kept in this browser as it changes'}${savedAt ? `; last written ${new Date(savedAt).toLocaleTimeString()}` : ''}. A file is the backup: File › Export ▸ Project file`;
         };
         const rightEl = document.createElement('span');
         rightEl.className = 'shell-status-group';
@@ -1264,7 +1271,7 @@
             };
             PROJECT_VIEW = window.PROJECT_VIEW = installProjectView(projectEl, { session: SESSION, BUILDER, ops, picture, examples,
                 importFile: () => ACTIONS.importFile(), exportProject, exportScene, download: downloadText, app: stamp, showWork,
-                compile: openChosen, item: editing, onRemoved: id => PICS.removeProject(id), say: status });
+                compile: openChosen, item: editing, onRemoved: id => PICS.removeProject(id), say: status, folder: FOLDER });
             SHELL.onVisible('project', v => PROJECT_VIEW.visible(v));
             /* THE PROJECT AND ITS SCENES OVER THE TREE (builder/scenestrip.js): one line, a card each */
             STRIP = window.STRIP = installSceneStrip(swHost, { BUILDER, ops, tree: builderTree, project: () => SESSION.info(), picture,
@@ -1441,7 +1448,7 @@
             const saveNow = async () => {
                 await SESSION.saveNow();
                 const i = SESSION.info();
-                status(i.id ? `saved in this browser: ${i.name} (it is saved as it changes)` : `nothing changed yet: this tab's copy of '${i.copy}' is kept once something is`);
+                status(i.id ? `saved ${i.id.startsWith('f') ? `in the folder '${FOLDER.name}'` : 'in this browser'}: ${i.name} (it is saved as it changes)` : `nothing changed yet: this tab's copy of '${i.copy}' is kept once something is`);
             };
             /* EXPORT ▸ 3D PRINT (0.83.0): a dialog asking what to print -- the selected object or the whole scene -- with
                the box fitted to it, drawn in the picture while it is open (builder/printdialog.js). Nothing is added to
@@ -1727,7 +1734,7 @@
             setInterval(async () => { if (await AUTOSAVE.tick()) savedAt = Date.now(); }, 1000);
             document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') AUTOSAVE.tick(); });
             window.addEventListener('pagehide', () => { AUTOSAVE.flush(); AUTOSAVE.tick(); });
-            const note = [storeNote, START.note, startNote].filter(Boolean).join(' · ');
+            const note = [storeNote, START.note, folderNote, startNote].filter(Boolean).join(' · ');
             if (note) { status(note); console.warn('[projects]', note); }
         }
         RT.start()

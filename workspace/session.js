@@ -44,8 +44,8 @@ export function createSession({ store, tabs, autosave, firstVisit, apply = async
         return { ...r, note: `'${meta.name}' is open in another tab: this tab works on a copy, kept as '${copyName(meta.name)}' once you change something` }
     }
     /* a new project, kept at once and taken */
-    const made = async (name, project, session = {}) => {
-        const m = await store.create({ name, project, session: { current: project.scenes[0].key, ...session } })
+    const made = async (name, project, session = {}, where = 'browser') => {
+        const m = await store.create({ name, project, session: { current: project.scenes[0].key, ...session }, ...(where === 'browser' ? {} : { where }) })
         await tabs.claim(m.id)
         autosave.target({ id: m.id, name: m.name })
         return { meta: m, workspace: { project, current: project.scenes[0].key, renderer: {}, ...session }, item: null }
@@ -94,14 +94,14 @@ export function createSession({ store, tabs, autosave, firstVisit, apply = async
             say(r.note ?? `opened ${meta.name}`)
             return r
         },
-        /** A new project of one empty scene, opened here. */
-        async create(name = 'New project') {
+        /** A new project of one empty scene, opened here; `where: 'folder'` in the folder on this PC (folder.js). */
+        async create(name = 'New project', { where = 'browser' } = {}) {
             await S.saveNow()
             const before = autosave.id
             autosave.hold(true)
             let r
             try {
-                r = await made(name, blank())
+                r = await made(name, blank(), {}, where)
                 if (before) tabs.release(before)
                 await apply(r.workspace, null, S.info())
                 autosave.since()
@@ -116,7 +116,11 @@ export function createSession({ store, tabs, autosave, firstVisit, apply = async
             return m
         },
         /** Write what is unsaved now (Ctrl+S, and before another project is opened). */
-        async saveNow() { await autosave.tick(); await autosave.tick() },      // the first may only wait for one on its way
+        async saveNow() {
+            await autosave.tick(); await autosave.tick()      // the first may only wait for one on its way
+            /* a project in a folder keeps its camera beside the file between edits (folder.js): into the file now */
+            if (autosave.id && store.settle) try { await store.settle(autosave.id) } catch (e) { console.warn('[projects] settle:', e?.message) }
+        },
         /** The projects kept, each marked: `here` this tab's, `elsewhere` held by another tab. */
         async list() {
             const [all, others] = await Promise.all([store.list(), tabs.others()])
@@ -133,6 +137,29 @@ export function createSession({ store, tabs, autosave, firstVisit, apply = async
             if (id === autosave.id) throw new Error('it is the project open here: open another one first')
             if ((await tabs.others()).has(id)) throw new Error('it is open in another tab: close it there first')
             return store.remove(id)
+        },
+        /**
+         * A PROJECT MOVED between this browser and the folder on this PC (0.next; folder.js combineStores move): not one
+         * another tab has, which would go on saving it where it was. The one open here is saved first and goes on being
+         * worked on where it is now -- its lock and the autosave's target the new id, nothing shown again. Returns the
+         * new meta.
+         */
+        async move(id, where) {
+            if (!store.move) throw new Error('projects cannot be moved here')
+            if ((await tabs.others()).has(id)) throw new Error('it is open in another tab: close it there first')
+            const here = id === autosave.id
+            if (!here) return store.move(id, where)
+            await S.saveNow()
+            autosave.hold(true)
+            try {
+                const m = await store.move(id, where)
+                await tabs.claim(m.id)
+                autosave.target({ id: m.id, name: m.name })
+                tabs.release(id)
+                await store.touch(m.id)
+                autosave.since()
+                return m
+            } finally { autosave.hold(false) }
         },
         exportText: (id, opts) => store.text(id, opts),
         /** A copy this tab was working on became a project (autosave's onCreated): it is this tab's now. */

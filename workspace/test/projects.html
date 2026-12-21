@@ -29,6 +29,7 @@ import { createProjectStore, indexedDbProjects } from '../store.js'
 import { createTabs } from '../tabs.js'
 import { createAutosave, recoverAll } from '../autosave.js'
 import { createSession } from '../session.js'
+import { createFolderPlace, combineStores, indexedDbKv } from '../folder.js'
 import { installProjectView } from '../projectview.js'
 import { ask } from '../ask.js'
 import { createScenePics, memoryPics } from '../scenepics.js'
@@ -55,7 +56,12 @@ const demo = () => {
     return d
 }
 
-const store = createProjectStore({ backend: indexedDbProjects('check.projects') })
+/* PROJECTS ON THIS PC (0.next): the folder is a real FileSystemDirectoryHandle -- the origin's private file system, which
+   headless Chromium has -- since the picker itself only a person can answer */
+const opfs = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('projects', { create: true })
+const FOLDER = createFolderPlace({ kv: indexedDbKv('check.folder'), picker: async () => opfs() })
+await FOLDER.load()
+const store = combineStores({ browser: createProjectStore({ backend: indexedDbProjects('check.projects') }), folder: () => FOLDER.store })
 let BUILDER = null, tree = null, E = null, strip = null, showProject = async () => { }
 let local = null
 try { local = localStorage } catch { }
@@ -107,7 +113,8 @@ strip = installSceneStrip(document.getElementById('sw'), { BUILDER, ops: tree.sc
     onSelect: key => T.cards.push(key), openProject: s => T.opened.push(s ?? 'top'), item: () => E.active, compile: () => tree.apply(), exportScene, say })
 const view = installProjectView(document.getElementById('pv'), { session: SESSION, BUILDER, ops: tree.sceneOps, picture, examples,
     importFile, exportProject: () => T.files.push('exportProject'), exportScene, download: (n, t) => T.downloads.push([n, t]), app: () => 'check',
-    showWork: () => T.work++, compile: key => key !== BUILDER.current ? tree.sceneOps.enter(key) : tree.apply(), item: () => E.active, onRemoved: id => T.removed.push(id), say })
+    showWork: () => T.work++, compile: key => key !== BUILDER.current ? tree.sceneOps.enter(key) : tree.apply(), item: () => E.active, onRemoved: id => T.removed.push(id), say,
+    folder: FOLDER })
 view.visible(true)
 /* THE FILE MENU'S COMMANDS, and the scenes' menu-less ones, as the page registers them (app.html), each file call recorded */
 const commands = [...fileCommands({ item: { active: () => E.active },
@@ -138,7 +145,7 @@ await E.adopt(START.item)
 AUTOSAVE.since()
 setInterval(() => AUTOSAVE.tick(), 150)          // the page's is a second; a check waits less
 window.addEventListener('pagehide', () => { AUTOSAVE.flush(); AUTOSAVE.tick() })
-window.CHECK = { M, P, T, R, RT, BUILDER, tree, strip, view, menu, pics, importFile, SESSION, AUTOSAVE, E, library, store, START,
+window.CHECK = { M, P, T, R, RT, BUILDER, tree, strip, view, menu, pics, importFile, SESSION, AUTOSAVE, E, library, store, START, FOLDER, opfs,
     rows: () => [...document.querySelectorAll('#t .treeview-node')].map(n => n.querySelector('.treeview-label')?.textContent.trim()) }
 </script>
 </body>

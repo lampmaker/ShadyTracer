@@ -19,6 +19,9 @@
 //                downloads as a file, deletes -- deleting asks, in the row: it is the one thing here no undo brings
 //                back. The project open here and one another tab has cannot be deleted. + New project, Import from
 //                file…, and where they live (the browser's storage, which clearing site data empties).
+//   ON THIS PC   (0.next, workspace/folder.js) under them, where the browser can: a folder chosen once, its projects a
+//                file each, listed as the browser's are; + New project here; a click owed when the browser asks again for
+//                leave to use it; ⋯ Move to this PC / Move to this browser on any project, the one open here too.
 //   THIS PROJECT its name (renamed in place), Export project file…, and a card per scene: its picture, what is in it,
 //                how long it took to open. A click opens it (a compile) and goes back to the picture; ⋯ as on the cards
 //                over the tree (scenestrip.js sceneMenuItems); dragged, they reorder; + New scene.
@@ -36,6 +39,7 @@
 import { popupMenu } from '../lib/shell/menu.js'
 import { sceneCards, sceneMenuItems, seconds } from '../builder/scenestrip.js'
 import { exampleGroups } from '../builder/filemenu.js'
+import { isFolderId } from './folder.js'
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 const MIME = 'application/x-shady-scene'
@@ -55,7 +59,7 @@ export const fileName = name => `${String(name || 'project').replace(/[^\w.-]+/g
 
 /**
  * @param host          the panel's element
- * @param session       workspace/session.js's: info, list, open, create, rename, duplicate, remove, exportText
+ * @param session       workspace/session.js's: info, list, open, create, rename, duplicate, remove, move, exportText
  * @param BUILDER       demo.js's: project, current, revision, projectModel
  * @param ops           tree.js's sceneOps: enter, add, duplicate, remove, move
  * @param picture       key => { url, openMs } | null (workspace/scenepics.js, for this project)
@@ -70,11 +74,13 @@ export const fileName = name => `${String(name || 'project').replace(/[^\w.-]+/g
  *                      project opened here also puts the empty scene in if it does not compile (app.html openChosen)
  * @param item          () => bool: a library item is being edited
  * @param onRemoved     id => void: a project deleted (its pictures go too)
+ * @param folder        workspace/folder.js createFolderPlace's, or null: Projects on this PC (0.next)
  * @param say           a status line
  */
 export function installProjectView(host, { session, BUILDER, ops, picture = () => null, examples = null, importFile = () => { },
                                            exportProject = () => { }, exportScene = () => { }, download = () => { }, app = () => null,
-                                           showWork = () => { }, compile = key => ops.enter(key), item = () => false, onRemoved = () => { }, say = () => { } }) {
+                                           showWork = () => { }, compile = key => ops.enter(key), item = () => false, onRemoved = () => { }, say = () => { },
+                                           folder = null }) {
     const P = BUILDER.projectModel
     host.classList.add('shell-pv')
     const side = el('div', 'shell-pv-side'), main = el('div', 'shell-pv-main')
@@ -106,12 +112,59 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
             if (!blocked()) importFile()
         }),
         where)
+    /* PROJECTS ON THIS PC (0.next, workspace/folder.js): a folder chosen once, a project a file in it. Not offered where
+       the browser has no showDirectoryPicker (Firefox, Safari). */
+    const onPC = !!folder && folder.state !== 'unsupported'
+    const fhead = el('div', 'shell-pv-h', 'Projects on this PC')
+    const flist = el('div', 'shell-proj-list shell-pv-projects')
+    const ffoot = el('div', 'shell-pv-foot')
+    if (onPC) side.append(fhead, flist, ffoot)
+    const drawFolder = () => {
+        const st = folder.state, name = folder.name
+        const say1 = t => el('div', 'shell-pv-where', t)
+        if (st === 'none') {
+            flist.replaceChildren()
+            ffoot.replaceChildren(say1('Keep projects as files in a folder you choose: one .json file a project, backed up with the disk, ' +
+                'in git or a synced folder if you like, and opened from this page on localhost and on the web alike.'),
+                button('Choose a folder…', 'The browser asks which folder, and for leave to write in it', async () => { await folder.choose(); lastList = 0; look() }))
+            return
+        }
+        if (st !== 'granted') {
+            flist.replaceChildren()
+            ffoot.replaceChildren(say1(st === 'denied'
+                ? `'${name}': the browser was refused leave to use it. Allow it again, or choose another.`
+                : `'${name}': the browser asks once a visit before this page may use it (Chrome: "Allow on every visit" stops that).`),
+                button('Allow', `Use '${name}' again`, async () => { await folder.allow(); lastList = 0; look() }, 'main'),
+                button('Choose another…', 'Another folder', async () => { await folder.choose(); lastList = 0; look() }),
+                button('Stop using it', 'No folder: its files stay on the disk', async () => { await folder.forget(); lastList = 0; look() }))
+            return
+        }
+        ffoot.replaceChildren(
+            button('+ New project here', `A new project of one empty scene, a file in '${name}', opened here`, async () => {
+                if (blocked()) return
+                await session.create('New project', { where: 'folder' }); showWork()
+            }),
+            say1(`In the folder '${name}', a file each, saved as it changes. Files put there by hand are listed too.`),
+            button('Change folder…', 'Another folder: the projects in this one stay in it', async () => {
+                if (isFolderId(session.info()?.id)) return say('the project open here is in this folder: open or move another one first')
+                await folder.choose(); lastList = 0; look()
+            }),
+            button('Stop using this folder', 'Its files stay on the disk; choose it again to see them', async () => {
+                if (isFolderId(session.info()?.id)) return say('the project open here is in this folder: open or move another one first')
+                await folder.forget(); lastList = 0; look()
+            }))
+    }
     let renaming = null, asking = null, projects = []
     const drawProjects = async () => {
+        try { if (onPC) await folder.refresh() } catch { }
         try { projects = await session.list() } catch (e) { plist.replaceChildren(el('div', 'shell-proj-empty', `cannot read the projects: ${e.message}`)); return }
+        if (onPC) drawFolder()
         plist.replaceChildren()
-        if (!projects.length) plist.appendChild(el('div', 'shell-proj-empty', 'No project kept yet.'))
+        flist.replaceChildren()
+        if (!projects.some(m => m.where !== 'folder')) plist.appendChild(el('div', 'shell-proj-empty', 'No project kept yet.'))
+        if (onPC && folder.state === 'granted' && !projects.some(m => m.where === 'folder')) flist.appendChild(el('div', 'shell-proj-empty', 'No project in this folder yet: + New project here, or Move to this PC from a project\'s ⋯.'))
         for (const m of projects) {
+            const onDisk = m.where === 'folder'
             const r = el('div', `shell-proj-row${m.here ? ' here' : ''}`)
             r.dataset.id = m.id
             const box = el('div', 'shell-proj-main')
@@ -140,7 +193,7 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
             r.appendChild(box)
             if (asking === m.id) {
                 const q = el('div', 'shell-proj-acts')
-                q.append(el('span', 'shell-proj-q', 'Delete it? No undo.'),
+                q.append(el('span', 'shell-proj-q', onDisk ? 'Delete its file from the disk? No undo.' : 'Delete it? No undo.'),
                     button('Delete', `Delete '${m.name}'`, async () => { asking = null; await session.remove(m.id); onRemoved(m.id); say(`deleted ${m.name}`); drawProjects() }, 'danger'),
                     button('Keep', 'Keep it', () => { asking = null; drawProjects() }))
                 r.appendChild(q)
@@ -155,15 +208,20 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
                         { label: 'Duplicate', run: guard(async () => { const c = await session.duplicate(m.id); say(`kept a copy: ${c.name}`); drawProjects() }), title: 'A copy kept beside it' },
                         { label: 'Download as a file', run: guard(async () => download(fileName(m.name), await session.exportText(m.id, { app: app() }))),
                           title: 'A project file: File › Import from file… reads it back' },
+                        ...(!onPC ? [] : onDisk
+                            ? [{ label: 'Move to this browser', off: m.elsewhere || item(), run: guard(async () => { const n = await session.move(m.id, 'browser'); say(`moved ${n.name} into this browser`); drawProjects(); drawTop() }),
+                                 title: m.elsewhere ? 'Another tab has it open: close it there first' : 'Kept in this browser instead; its file is deleted from the folder' }]
+                            : [{ label: 'Move to this PC', off: m.elsewhere || item() || folder.state !== 'granted', run: guard(async () => { const n = await session.move(m.id, 'folder'); say(`moved ${n.name} to ${folder.name}/${n.file}`); drawProjects(); drawTop() }),
+                                 title: folder.state !== 'granted' ? 'Choose a folder (or allow it) under Projects on this PC first' : m.elsewhere ? 'Another tab has it open: close it there first' : `A file in '${folder.name}'; it leaves this browser` }]),
                         { separator: true },
-                        { label: 'Delete…', off: m.here || m.elsewhere, run: () => { asking = m.id; drawProjects() },
+                        { label: onDisk ? 'Delete file…' : 'Delete…', off: m.here || m.elsewhere, run: () => { asking = m.id; drawProjects() },
                           title: m.here ? 'It is the one open here: open another to delete it' : m.elsewhere ? 'Another tab has it open: close it there to delete it' : 'Asks first: no undo' },
                     ], { under: more })
                 }
                 r.appendChild(more)
                 r.onclick = () => { if (renaming !== m.id) openProject(m) }
             }
-            plist.appendChild(r)
+            ;(onDisk ? flist : plist).appendChild(r)
         }
     }
     // ...and stays here, its scenes the cards, none compiled (above)
@@ -208,7 +266,8 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
         if (document.activeElement !== nameIn) nameIn.value = i?.name || 'This project'
         nameIn.title = i?.id ? 'Rename the project' : 'This tab\'s copy of another tab\'s project: kept, and renamed, once something in it changes'
         const n = BUILDER.project.scenes.filter(s => !s.doc.libraryItem).length
-        meta.textContent = `${n} scene${n === 1 ? '' : 's'} · ${i?.copy ? 'not saved yet' : 'saved in this browser as it changes'}`
+        const file = isFolderId(i?.id) ? projects.find(m => m.id === i.id)?.file : null
+        meta.textContent = `${n} scene${n === 1 ? '' : 's'} · ${i?.copy ? 'not saved yet' : isFolderId(i?.id) ? `saved to ${folder?.name ?? 'the folder'}/${file ?? '…'} as it changes` : 'saved in this browser as it changes'}`
         back.replaceChildren(document.createTextNode(`Back to ${P.scene(BUILDER.project, BUILDER.current)?.doc.title ?? 'the picture'}`))
     }
     /* the scene worked on is shown already -- or being compiled; when it is neither (a project just opened here, or
