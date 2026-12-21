@@ -462,6 +462,80 @@ const standIn = (cam0, exposure0 = { exposureEV: 15, autoExposure: 1 }) => {
     } finally { console.log = log; console.warn = warn }
 }
 {
+    /* AN ADD-IN'S DATA IN THE SCENE (0.next, model.js ADDINS): checked and copied by the model; out of the history's text
+       and carried across a restore; in a duplicate, a scene file and a project file; through the real builder kept into
+       the scene SHOWN, no undo step but a save revision, an undo leaving it, each scene its own, listeners told when
+       another is shown, taken away and not brought back by a kept copy */
+    const setup = { properties: ['scene/n11/focal'], targets: [{ kind: 'fluxInBeam', angle: 20, goal: 'max' }], rays: 1e5 }
+    const d0 = M.createDoc({ title: 'O' })
+    M.setAddinData(d0, 'optimise', setup)
+    setup.rays = 7
+    eq('kept as a copy: the caller\'s object changed after is not the scene\'s', M.sceneAddinDataOf(d0, 'optimise').rays, 1e5)
+    const out = M.sceneAddinDataOf(d0, 'optimise'); out.rays = 9
+    eq('...and read as one', M.sceneAddinDataOf(d0, 'optimise').rays, 1e5)
+    eq('none kept: the fallback', [M.sceneAddinDataOf(d0, 'other'), M.sceneAddinDataOf(d0, 'other', 3), M.sceneAddinDataOf(null, 'x', 4)], [null, 3, 4])
+    eq('validate: sound', M.validate(d0), [])
+    eq('parse(serialize) gives it back', M.sceneAddinDataOf(M.parse(M.serialize(d0)), 'optimise').targets[0].angle, 20)
+    throws('an id an add-in cannot have refused', () => M.setAddinData(d0, 'Opt imise', 1), /not an add-in's id/)
+    throws('a function refused', () => M.setAddinData(d0, 'x', { f: () => 1 }), /addins\.x\.f: a function is not JSON/)
+    throws('NaN refused, naming where', () => M.setAddinData(d0, 'x', { a: [1, NaN] }), /addins\.x\.a\[1\]: NaN/)
+    throws('a Map refused', () => M.setAddinData(d0, 'x', new Map()), /not plain data/)
+    throws('more than ADDIN_DATA_MAX refused', () => M.setAddinData(d0, 'x', 'a'.repeat(M.ADDIN_DATA_MAX)), /more than/)
+    ok('...and a refusal changes nothing', !('x' in d0.addins))
+    eq('validate names a bad file\'s', M.validate({ ...structuredClone(d0), addins: { optimise: { a: undefined }, B: 1 } }).length, 2)
+    eq('...and an addins that is not an object', M.validate({ ...structuredClone(d0), addins: [] }), ['addins must be an object: { <add-in id>: its data }'])
+    M.setAddinData(d0, 'b', [1])
+    M.setAddinData(d0, 'optimise', null)
+    eq('null takes one away and leaves the others', d0.addins, { b: [1] })
+    M.setAddinData(d0, 'b', undefined)
+    ok('...and the last takes `addins` with it', !('addins' in d0))
+    // the project's side: outside the history, as the script
+    const h = P.createProject([M.setAddinData(M.createDoc({ title: 'H' }), 'optimise', setup)])
+    ok('the history\'s text has no add-in data, the project file has', !P.historyText(h).includes('"addins"') && P.serialize(h).includes('"addins"'))
+    eq('...a snapshot restored gets it back by the scene\'s key', P.carryOutside(P.parse(P.historyText(h)).project, h).scenes[0].doc.addins.optimise.rays, 7)
+    eq('a duplicate comes with it', P.duplicateScene(h, 's1').doc.addins.optimise.rays, 7)
+    eq('...and a scene file', JSON.parse(P.serializeScene(h, 's1')).addins.optimise.rays, 7)
+
+    const { installBuilder } = await import('../demo.js')
+    const R = standIn({ mode: 'orbit', distance: 5, azimuth: 30 })
+    const log = console.log; console.log = () => { }
+    try {
+        const docB = M.setAddinData(M.createDoc({ title: 'B' }), 'optimise', { n: 2 })
+        const B = installBuilder({}, { RT: R.RT, project: P.createProject([M.createDoc({ title: 'A' }), docB]) })
+        const [a, b] = B.project.scenes.map(s => s.key)
+        const dataOf = k => P.scene(B.project, k)?.doc.addins
+        const told = []
+        const off = B.onShown(() => told.push([B.shownTitle, B.addinData('optimise')]))
+        B.unshow()
+        ok('none shown: nothing to read, nothing kept', B.addinData('optimise', 'f') === 'f' && B.keepAddinData('optimise', 1) === false && B.shownTitle === '')
+        B.use(b); B.markShown()
+        eq('B shown: the listener told, and B\'s data read', told.at(-1), ['B', { n: 2 }])
+        const r0 = B.revision, s0 = B.saveRevision
+        ok('kept into the scene shown', B.keepAddinData('optimise', { n: 3 }) === true && dataOf(b).optimise.n === 3)
+        ok('...no undo step and no revision, but a save revision', !B.canUndo && B.revision === r0 && B.saveRevision !== s0, `${r0} ${B.revision} ${s0} ${B.saveRevision}`)
+        const s1 = B.saveRevision
+        ok('the same again: no save revision', B.keepAddinData('optimise', { n: 3 }) === true && B.saveRevision === s1)
+        throws('a value the model refuses is thrown', () => B.keepAddinData('optimise', { f: () => 0 }), /not JSON/)
+        B.use(a); B.markShown()
+        eq('A shown: its own, none', told.at(-1), ['A', null])
+        ok('...and nothing written into A for being shown', dataOf(a) === undefined)
+        B.use(b); B.markShown()
+        M.addObject(B.doc, 'root', { primitive: 'sphere' }); B.commit()
+        B.keepAddinData('optimise', { n: 4 })
+        B.undo()
+        eq('an undo leaves it as it is', dataOf(b).optimise.n, 4)
+        B.redo()
+        B.keepAddinData('optimise', null)
+        ok('taken away', dataOf(b) === undefined)
+        B.undo()
+        ok('...and an undo does not bring it back from the copy kept', dataOf(b) === undefined, JSON.stringify(dataOf(b)))
+        off()
+        const n = told.length
+        B.use(a); B.markShown()
+        eq('a listener taken away is not told', told.length, n)
+    } finally { console.log = log }
+}
+{
     /* THE SCENE'S RADIUS, LIVE (model.js envRadius): no uniform but a value of the scene object the renderer
        holds, written by RT.updateScene -- pushed by BUILDER.live(root, 'envRadius'), after an undo (sync), and,
        set during a compile, into the scene that compiled. Over a stand-in renderer whose updateScene writes into

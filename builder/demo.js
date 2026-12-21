@@ -111,6 +111,11 @@ export function installBuilder(window, { RT, gpu, project: initial, current: ini
     let timelineKept = 0
     /* ...AND A SCRIPT KEPT (keepScript, model.js SCRIPT): the same, for the same reasons */
     let scriptKept = 0
+    /* ...AND AN ADD-IN'S DATA KEPT (keepAddinData, model.js ADDINS): the same again */
+    let addinsKept = 0
+    /* WHO IS TOLD WHEN ANOTHER SCENE IS SHOWN (onShown): an add-in's st.scene.onShown, as many as there are -- the host's
+       own hooks (onTimeline, onScript) are one each, the page's */
+    const shownListeners = new Set()
     /* ...AND A SAVED VIEW KEPT, renamed or taken away (model.js VIEW, 0.84.0): the same again -- a view saved is work,
        written within the second, but no undo step (it is the view's, outside the history) */
     let viewsKept = 0
@@ -249,6 +254,8 @@ export function installBuilder(window, { RT, gpu, project: initial, current: ini
         /* ...AND ITS SCRIPT (model.js SCRIPT): the Script panel shows the one of the scene the renderer shows, whose
            parameters it names. Shown, never run (tools/script.js). */
         try { BUILDER.onScript?.(M.sceneScriptOf(d)) } catch (e) { console.warn('[builder] onScript', e) }
+        /* ...AND WHAT AN ADD-IN KEEPS IN IT (model.js ADDINS): each listener asks for its own (addinData) */
+        for (const fn of shownListeners) try { fn() } catch (e) { console.warn('[builder] onShown', e) }
         /* ...AND ITS SAVED VIEWS: the Camera popover's list is the scene's the camera moves over */
         tellSavedViews()
     }
@@ -287,6 +294,22 @@ export function installBuilder(window, { RT, gpu, project: initial, current: ini
         }
         memorize(shown, d)
         scriptKept++
+        return true
+    }
+    /* AN ADD-IN'S DATA KEPT (model.js ADDINS), into the scene the renderer shows, as the script is. Unlike the script's,
+       a refusal is thrown: the add-in asked, and its author needs the reason, not a line in the console. */
+    const keepAddinData = (id, value) => {
+        const d = shown != null ? P.scene(project, shown)?.doc : null
+        if (!d) return false
+        const was = d.addins?.[id]
+        if (was !== undefined && value != null && JSON.stringify(was) === JSON.stringify(value)) return true
+        if (was === undefined && value == null) return true
+        M.setAddinData(d, id, value)
+        memorize(shown, d)
+        /* memorize merges what the document has into what was kept: the last add-in's data taken away leaves no `addins`,
+           and the kept copy would bring it back at an undo that brings the scene back (carryOutside) */
+        if (d.addins === undefined) delete outsideMemory.get(shown)?.addins
+        addinsKept++
         return true
     }
     /* THE TIMELINE KEPT, into the scene the renderer SHOWS, as its view is (keepView): the one the panel was handed
@@ -692,7 +715,7 @@ export function installBuilder(window, { RT, gpu, project: initial, current: ini
         /** WHAT THE AUTOSAVE LOOKS AT (workspace/autosave.js): `revision`, and one more for every timeline kept -- saved
          *  as an edit is, so a key set is in the project within the second and makes a second tab's copy, without
          *  being an undo step or an edit the bake waits out (`timelineKept` above). */
-        get saveRevision() { return `${revision}.${timelineKept}.${scriptKept}.${viewsKept}` },
+        get saveRevision() { return `${revision}.${timelineKept}.${scriptKept}.${viewsKept}.${addinsKept}` },
         /** Every scene's view: { key: view }, what the browser's session keeps between the project's writes. The one
          *  shown is written as it changes (keepView), so this is it as it is now. */
         views: () => P.viewsOf(project),
@@ -758,6 +781,19 @@ export function installBuilder(window, { RT, gpu, project: initial, current: ini
         keepScript,
         /** The host's: told the script of each scene as it is shown (markShown). */
         onScript: null,
+        /** WHAT ADD-IN `id` KEEPS IN THE SCENE SHOWN (model.js ADDINS), a copy; `fallback` when it keeps nothing or while
+         *  none of the project's is shown. */
+        addinData(id, fallback = null) {
+            const d = shown != null ? P.scene(project, shown)?.doc : null
+            return M.sceneAddinDataOf(d ?? null, id, fallback)
+        },
+        /** Keep `value` as add-in `id`'s data in the scene shown (null takes it away): no undo step, saved as an edit is.
+         *  False while none is shown; a refusal (not plain JSON, too big) thrown as model.js says it. */
+        keepAddinData,
+        /** Be told each time another scene is shown (markShown), after its view, timeline and script. Returns the undo. */
+        onShown(fn) { shownListeners.add(fn); return () => shownListeners.delete(fn) },
+        /** The title of the scene shown, '' while none of the project's is. */
+        get shownTitle() { return (shown != null ? P.scene(project, shown)?.doc?.title : null) ?? '' },
         /** ANOTHER PROJECT ALTOGETHER -- one kept in the browser, opened from the list (workspace/session.js): its
          *  scenes, each with its view, and the one to work on. Its own undo history from here: undoing into the
          *  project before would write that one's scenes into this one. The renderer still shows the last
