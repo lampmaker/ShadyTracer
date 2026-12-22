@@ -149,6 +149,13 @@ function scene() {
         eq(`${how}: the box the optics pick's last tag, and a role the kernels stop a ray at`, [sc.opticsTags[tag - 1], sc.detectorTags.includes(tag)], ['cut', true])
         ok(`${how}: ...its wall capturing that tag`, fn(sc.opticsPickWgsl).includes(`HIT_TAG = ${tag}u;`), fn(sc.opticsPickWgsl))
         ok(`${how}: ...and the picture's pick no tag for it`, !sc.tags.includes('cut'))
+        // the lights it cuts (0.next): where the optics generator finds the box, and its walls' tag for the shade
+        eq(`${how}: the box handed to the optics trace -- its mode, size, frames and walls' tag`,
+           [sc.sectionClip?.mode, sc.sectionClip?.sizeDef?.length, sc.sectionClip?.chain?.map(g => g.def.length), sc.sectionClip?.tag],
+           ['subtract', 3, M.toTree(d).section.chain.map(() => 16), tag])
+        ok(`${how}: ...its size's and frames' uniforms the scene's own`,
+           [sc.sectionClip.size, ...sc.sectionClip.chain.map(g => g.name)].every(k => k in (sc.uniforms || {})), JSON.stringify(sc.sectionClip))
+        ok(`${how}: ...and none when it stops no ray`, plain.sectionClip === undefined)
     }
     M.setSection(d, 'cut', { mode: 'intersect' })
     ok('intersecting, the walls too', /let c = box;/.test(fn(generate(...M.generateArgs(d)).opticsWgsl)) && /let w = abs\(box\);/.test(fn(generate(...M.generateArgs(d)).opticsWgsl)))

@@ -97,8 +97,9 @@ Two settings in its Properties:
   through it.
 - **limit the rays**: on, the box's walls stop the optics trace's rays, as a ray limiter does: a ray that reaches
   a wall, from either side, ends there and is counted as detected. A lamp inside an intersecting box is then traced
-  only up to the box. Only for the optics trace (the Optics page), with the scene's analysis on; the picture does not
-  change.
+  only up to the box. The box cuts the lights too: no ray leaves a part of a light the box takes away (outside an
+  intersecting box, inside a subtracting one), and that light is counted as cut, not emitted. Only for the optics
+  trace (the Optics page), with the scene's analysis on; the picture does not change.
 
 Each is a compile.
 

@@ -1074,6 +1074,15 @@ export function generate(tree, opts = {}) {
     }
     const result = { ...out, carryUniforms: false, pickWgsl: picked.wgsl, tags: picked.tags, detectors, detectorTags, passes, extent,
                      ...(opticsReach > 0 && Number.isFinite(opticsReach) ? { opticsReach } : {}),
+                     /* ...AND THE LIGHTS IT CUTS (0.next; the user, 2026-12-22: "a part of the source outside the box should give
+                        no light"): where the optics trace's generator finds the box -- its frames' and size's uniforms, by
+                        name and as made -- to draw no ray from a part of a light the box takes away (optics/index.js
+                        sectionUniforms, kernels.js optSectionCuts) */
+                     ...(wall ? { sectionClip: { mode: tree.section.mode, size: uniformName(tree.section.id, 'size'),
+                         sizeDef: ['x', 'y', 'z'].map(k => tree.section.size[k]),
+                         chain: tree.section.chain.map(g => ({ name: xfName(g.id), def: matrixOf(g.transform) })),
+                         // its walls' tag in the optics pick copy (the last), which the shade stops from either side
+                         tag: opticsPicked.tags.length < OPT_TAG_LIMIT ? opticsPicked.tags.length : 0 } } : {}),
                      opticsWgsl: optics.wgsl, opticsPickWgsl: opticsPicked.wgsl, opticsTags: opticsPicked.tags,
                      ...(opticsProblem ? { opticsProblem } : {}) }
     /* THE SCENE AS DATA (opts.data): every copy reads the one buffer (the records are the same; the copies differ in
