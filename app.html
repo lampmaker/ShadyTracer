@@ -961,6 +961,7 @@
                picture kept; the first edit puts the editing build back (an apply, in the tree's queue). Looked at with the
                boxes, below. Swapped in: the culling boxes sent to it (they stay uniforms), and the status says what it cost. */
             const BAKER = window.BAKER = createBaker({ RT, builder: BUILDER, wanted: () => (RT.get().sceneBake | 0) === 1, leave: reapply,
+                busy: () => !!window.OPTICS?.tracing?.(),      // an optics trace's kernels are its scene's: no swap during one
                 onShown: (sc, r) => {
                     pushCull();
                     paintMode();
