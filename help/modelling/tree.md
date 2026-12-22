@@ -88,7 +88,8 @@ Hide it with the eye to see the scene whole again. One a scene.
 
 Each object is cut where it is, so an LED inside its dome, or a lens in its holder, stays itself and shows its own cut
 face. Doing the same by hand, a group of everything less a box, would make all of it one shape and the LED would vanish
-into the dome. Lights are cut too, but they still shine from their whole face, so the lighting is the lamp's as it is.
+into the dome. Lights are cut too, and a part of a light's face the box takes away gives no light, in the picture and on
+the Optics page, where that light is counted as cut rather than emitted.
 
 Two settings in its Properties:
 

@@ -48,7 +48,7 @@ import { hasFace, lightOf, lightRGBObject, beamOf, arraysOf, copyCount, arrayedL
 import { copyPattern, codeOf, contentKey, ARRAY_WINDOW_WGSL } from './arrays.js'
 import { sceneExtent, estimateBox, toParent } from './bounds.js'
 import { SCENE_PRELUDE } from '../lib/pathtracer/core/scene_api.js'
-import { NO_LIGHT_FACES } from '../lib/pathtracer/core/uniforms.schema.js'
+import { NO_LIGHT_FACES, NO_SECTION_BOX } from '../lib/pathtracer/core/uniforms.schema.js'
 import { LIGHT_BEAM_LINES } from '../lib/pathtracer/core/tracebasics.js'
 import { profilePieces, profileWGSL, pathPieces, pathWGSL, profileReachOf, pathSlotsOf, profileSlotsOf, pathSlotCount, profileSlotCount, piecesVary } from '../lib/pathtracer/core/shapes.js'
 import { resolvePath, resolveProfile, pathNames, pointNames, LIVE_PATH_MAX, LIVE_PROFILE_MAX } from './expr.js'
@@ -1027,6 +1027,7 @@ export function generate(tree, opts = {}) {
        copies' own (emitSection's `wall`), tagged after every node -- so the trace needs those copies, and the box's id is
        among the roles the kernels stop a ray at */
     const wall = !Array.isArray(tree) && tree.section?.limitRays === true
+    const sectionOn = !Array.isArray(tree) && !!tree.section
     if (wall) { hasLimiter = true; roleIds.add(tree.section.id) }
     const optics = hasLimiter ? emitScene(tree, { ...opts, pick: false, optics: true }) : scene
     const opticsPicked = hasLimiter ? emitScene(tree, { ...opts, pick: true, optics: true }) : picked
@@ -1074,6 +1075,15 @@ export function generate(tree, opts = {}) {
     }
     const result = { ...out, carryUniforms: false, pickWgsl: picked.wgsl, tags: picked.tags, detectors, detectorTags, passes, extent,
                      ...(opticsReach > 0 && Number.isFinite(opticsReach) ? { opticsReach } : {}),
+                     /* ...AND THE LIGHTS IT CUTS (0.next; the user, 2026-12-22: "a part of the source outside the box should give
+                        no light"): where the optics trace's generator finds the box -- its frames' and size's uniforms, by
+                        name and as made -- to draw no ray from a part of a light the box takes away (optics/index.js
+                        sectionUniforms, kernels.js optSectionCuts) */
+                     ...(sectionOn ? { sectionClip: { mode: tree.section.mode, size: uniformName(tree.section.id, 'size'),
+                         sizeDef: ['x', 'y', 'z'].map(k => tree.section.size[k]),
+                         chain: tree.section.chain.map(g => ({ name: xfName(g.id), def: matrixOf(g.transform) })),
+                         // its walls' tag in the optics pick copy (the last), which the shade stops from either side
+                         tag: wall && opticsPicked.tags.length < OPT_TAG_LIMIT ? opticsPicked.tags.length : 0 } } : {}),
                      opticsWgsl: optics.wgsl, opticsPickWgsl: opticsPicked.wgsl, opticsTags: opticsPicked.tags,
                      ...(opticsProblem ? { opticsProblem } : {}) }
     /* THE SCENE AS DATA (opts.data): every copy reads the one buffer (the records are the same; the copies differ in
@@ -1265,7 +1275,7 @@ function emitWarps(e, warps, { uniforms, matConst }) {
   so moving or sizing it is a uniform written (demo.js liveValue), never a compile. A scene without one is the text it was.
 ======================================================================================================================*/
 export const SECTION_FN = 'sectionCut'
-function emitSection(e, S, { uniforms, matConst, wall = false, wallTag = 0 }) {
+function emitSection(e, S, { uniforms, matConst, wall = false, wallTag = 0, lights = [] }) {
     const T = g => `UB.${xfName(g.id)}`
     for (const g of S.chain) uniforms[xfName(g.id)] = { type: 'mat4x4<f32>', def: matrixOf(g.transform) }
     const size = uniformName(S.id, 'size')
@@ -1285,6 +1295,15 @@ function emitSection(e, S, { uniforms, matConst, wall = false, wallTag = 0 }) {
                 : '    let c = -box;                    // subtract: what is inside the box taken away')
     e.raw(`    if (c > 0.0) { C.a = MAT_AIR; C.insideW = -1.0e7; }      // ${inter ? 'outside' : 'in'} the box: nothing, the air`)
     e.raw(`    if (c > C.s.w) { C.s = VEC4(0.0, 0.0, 0.0, c); C.m = ${matConst(S.material)}; }`)
+    /* A LIGHT'S FACE DOES NOT GLOW WHERE THE BOX TOOK IT AWAY (0.next): the march calls a point within the tolerance a hit,
+       so where the box cuts through a face a sliver of it past the cut, nearer the face than the wall, was still met and
+       still glowed -- the rim a face's own edge had until 0.79.0 (object(), a light's face), now at the cut: half a
+       0.1 x 0.05 m face read 1.0878 +- 0.0212 of its closed form with light sampling off at ten times the tolerance
+       (lavapipe), against 1.0029 +- 0.0048 on. There, the face's back instead, as past its own edge. */
+    const back = lights.filter(L => L.shape === 'rectangle' || L.shape === 'disc')
+    for (const [m, ls] of [['MATID_BLACK', back.filter(L => !L.transparent)], ['MATID_CLEAR', back.filter(L => L.transparent)]]) {
+        if (ls.length) e.raw(`    if (c > 0.0 && (${ls.map(L => `C.m == matid_${L.id}`).join(' || ')})) { C.m = ${m}; }`)
+    }
     if (wall) {
         /* ITS WALLS A RAY LIMITER (limitRays, version 33; the user, 2026-12-21: "the rays stop at the edge of the box"):
            in the optics copies alone, a sheet over the whole box, |box|, never inside anything (the medium untouched) --
@@ -1310,6 +1329,17 @@ function emitSection(e, S, { uniforms, matConst, wall = false, wallTag = 0 }) {
     }
     e.raw('    return C;')
     e.raw('}')
+    /* ...AND THE LIGHTS IT CUTS (0.next; the user, 2026-12-22: "a part of the source outside the box gives no light", "also in
+       the rendered picture"): where a point of the scene sits in the box's frame, and the box's half sizes with its mode
+       (1 subtract, 2 intersect), which light sampling asks of a point it drew on a light's face (scene_api.js
+       sectionCutsLight; shade's from the table the surface kernel writes, tracebasics.js FACE_TABLE_WRITE) */
+    e.raw('const SECTION_BOX: u32 = 1u;')
+    e.raw('fn sectionBoxPoint(p: VEC3) -> VEC3 {')
+    e.raw('    var q = p;')
+    for (const g of S.chain) e.raw(`    q = xfPoint(q, ${T(g)});`)
+    e.raw('    return q;')
+    e.raw('}')
+    e.raw(`fn sectionBoxHalf() -> vec4<f32> { return vec4<f32>(0.5 * UB.${size}, ${inter ? '2.0' : '1.0'}); }`)
 }
 
 /* PICKING. A second copy of the scene, for the renderer's pick kernel alone (core/pick.js), that
@@ -1461,6 +1491,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
        a light stopped emitting its own: the builder's probe of every such scene failed to compile
        (validate.js; the user's console, 2026-10-01), where no kernel did. */
     if (!lights.length) e.raw(NO_LIGHT_FACES)
+    if (!section) e.raw(NO_SECTION_BOX)          // ...and so for a section box (0.next; emitSection), the same way
     const preludeLines = e.lines.length
 
     /* THE FUNCTIONS BLOCK: the document's own helpers, before everything that might call them.
@@ -2468,7 +2499,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
     /* the box's walls a ray limiter (limitRays): in the optics copies only, the picture never sees them; tagged after
        every node of the scene, the pick copy's last tag */
     const wall = optics && section?.limitRays === true
-    if (section) emitSection(e, section, { uniforms, matConst, wall, wallTag: wall && pick ? (plan ? plan.tags : tags).length + 1 : 0 })
+    if (section) emitSection(e, section, { uniforms, matConst, wall, wallTag: wall && pick ? (plan ? plan.tags : tags).length + 1 : 0, lights })
 
     /* THE RAY WARPS (builder/warp.js, model version 30; the renderer's lib/pathtracer/core/warp.js): only in a scene with
        one, so every other scene is the text it was */

@@ -124,7 +124,11 @@ the CI's list read from CLAUDE.md. *Read:* rtiow, pbr.
    the section box (0.89.0) as the other way round: one subtraction applied to fold's answer, max(d, -box), which cuts
    each nested solid where it is where a group less a box would have made them one (section.js, codegen.js THE
    CROSS-SECTION), or (0.90.0) one intersection, max(d, box); and its walls as a ray limiter in the optics copies alone,
-   |box| with the box's own gradient for a normal (differences across the crease failed the detector's facing test);
+   |box| with the box's own gradient for a normal (differences across the crease failed the detector's facing test),
+   stopping a ray from either side (a glancing ray stopped past the wall read as leaving); and (0.next) the box
+   cutting the lights, in the picture and the optics trace: light sampling and the photons drawing nothing from a part of
+   a face it takes away (scene_api.js sectionCutsLight, shade's from the face table; kernels.js optSectionCuts), and
+   that part glowing no more (the tolerance's sliver past the cut, as a face's own edge once had);
    `warp(k)` and the twist's divisor √(1 + c²) against the map's largest stretch
    (c + √(c² + 4)) / 2 (the flat world's swirl, and a 3D plate measured by the test at 1.14); the noise relief raw,
    divided and with its shell, a ray rocking for 300 steps → scene_api.js, modifiers.js, codegen.js combine,

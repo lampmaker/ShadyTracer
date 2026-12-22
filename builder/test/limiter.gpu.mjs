@@ -66,7 +66,7 @@ function scene({ radius = 500, role = 'limiter' } = {}) {
     return doc
 }
 
-async function trace(doc, { data = false, rays = 20000 } = {}) {
+async function trace(doc, { data = false, rays = 20000, bagEdit = null } = {}) {
     const sc = generate(...M.generateArgs(doc, { id: 'limiter', data }))
     const R = RAYTRACER(WG, null, { w: 4, h: 4, resetframecount: 0 }, sc)
     R.hud = () => { }
@@ -75,6 +75,7 @@ async function trace(doc, { data = false, rays = 20000 } = {}) {
     const derived = derive(v, { unit: sc.unit, extent: sc.extent, envRadius: sc.envRadius })
     const bag = { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, U.uniformToGPU(x, U.UniformSpec[k]?.type)])), ...derived,
                   ...Object.fromEntries(Object.entries(sc.uniforms || {}).map(([k, u]) => [k, U.uniformToGPU(u.def, u.type)])) }
+    if (bagEdit) bagEdit(bag, sc)
     const RT = { get scene() { return R.scene }, get learn() { return R.learn }, uniformBag: () => bag, photonSources: [], overlays: [],
                  redraw() { }, invalidate() { }, cam: { getUniforms: () => ({ camPos: [0, 0, 50], invView: new Array(16).fill(0), invProjection: new Array(16).fill(1) }), get: () => ({ camtype: 0 }) } }
     const O = createOptics(RT, WG)
@@ -82,7 +83,7 @@ async function trace(doc, { data = false, rays = 20000 } = {}) {
     O.setSources(sourceTable(doc).sources.map(faceSource))
     await quietly(() => O.run({ rays, batches: 1 }))
     const r = O.results, val = x => x?.value ?? x
-    return { scene: sc, emitted: val(r.emitted), escaped: val(r.escaped), detected: val(r.detected), lost: val(r.lost) }
+    return { scene: sc, emitted: val(r.emitted), escaped: val(r.escaped), detected: val(r.detected), lost: val(r.lost), cut: val(r.cut) ?? 0 }
 }
 
 // WITHOUT A ROLE the rectangle is a plain diffuse sheet: what it sends back escapes below -- so a reflection is seen
@@ -130,6 +131,8 @@ function boxScene({ mode = 'intersect', limitRays = true, radius = 500, place = 
     M.setSection(doc, b.id, { mode, limitRays })
     return doc
 }
+const boxSceneAt = (at, size, mode = 'intersect', limitRays = true) =>
+    boxScene({ mode, limitRays, size, place: { pos: { x: at.x, y: 0, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: 1 } })
 for (const data of [false, true]) {
     const how = data ? 'as data' : 'codegen'
     const r = await trace(boxScene(), { data })
@@ -146,6 +149,37 @@ for (const data of [false, true]) {
     const r = await trace(boxScene({ mode: 'subtract', radius: 5, place: XF(20), size: { x: 4000, y: 4000, z: 20 } }))
     console.log(`  a subtracting box over the light, past the radius: ${r.detected.toFixed(2)} detected, ${r.escaped.toFixed(3)} escaped (reach ${r.scene.opticsReach})`)
     ok('a subtracting box\'s floor stops every ray before the sheet, past the scene\'s radius too', r.escaped < 1e-3 * r.emitted && Math.abs(r.detected - r.emitted) < 1e-3 * r.emitted, `${r.escaped} escaped, ${r.detected} detected`)
+}
+
+/* ...AND THE LIGHT IT CUTS (0.next; the user, 2026-12-22: "a part of the source outside the box should give no light; with
+   subtract, no light inside the box"). The light's face is 2 x 2 mm at the origin. */
+for (const data of [false, true]) {
+    const how = data ? 'as data' : 'codegen'
+    // an intersecting box over the +x half of the face: only that half shines, and every ray of it stops at the walls
+    const r = await trace(boxSceneAt({ x: 7.5 }, { x: 15, y: 30, z: 10 }), { data })
+    console.log(`  an intersecting box over half the light (${how}): ${r.emitted.toFixed(2)} emitted, ${r.cut.toFixed(2)} cut at the source, ${r.detected.toFixed(2)} detected, ${r.escaped.toFixed(3)} escaped`)
+    ok(`half the light's face inside an intersecting box: half its light, the other half cut at the source (${how})`,
+        Math.abs(r.emitted - 50) < 2 && Math.abs(r.emitted + r.cut - 100) < 1e-6, `${r.emitted} emitted, ${r.cut} cut`)
+    ok(`...what shines all stopped at the walls, none escaping (${how})`, r.escaped < 1e-3 * 100 && Math.abs(r.detected - r.emitted) < 1e-3 * 100, `${r.escaped} escaped, ${r.detected} detected`)
+}
+{
+    // a subtracting box over the whole light: nothing shines
+    const r = await trace(boxSceneAt({ x: 0 }, { x: 10, y: 10, z: 10 }, 'subtract'))
+    ok('a light wholly inside a subtracting box gives no light', r.emitted < 1e-6 && Math.abs(r.cut - 100) < 1e-6 && r.detected < 1e-6 && r.escaped < 1e-6,
+       `${r.emitted} emitted, ${r.cut} cut, ${r.detected} detected, ${r.escaped} escaped`)
+}
+{
+    // the box moved live (its frame's uniform written, no new scene): over the whole light, so all of it shines again
+    const doc = boxSceneAt({ x: 7.5 }, { x: 15, y: 30, z: 10 })
+    const id = M.sectionNode(doc).id
+    const r = await trace(doc, { bagEdit: (bag, sc) => { const m = [...bag[`xf_${id}`]]; m[12] = 0; bag[`xf_${id}`] = m } })
+    ok('the box moved by its uniform alone, over the whole light: all of it shines', Math.abs(r.emitted - 100) < 1e-6 && r.cut < 1e-6, `${r.emitted} emitted, ${r.cut} cut`)
+}
+{
+    // not limiting the rays: the light still cut (its face is cut away with the rest), the rest going on past the walls
+    const r = await trace(boxSceneAt({ x: 7.5 }, { x: 15, y: 30, z: 10 }, 'intersect', false))
+    ok('the rays not limited: the light still cut, what shines going on past the box', Math.abs(r.emitted - 50) < 2 && Math.abs(r.emitted + r.cut - 100) < 1e-6 && r.escaped > 0.9 * r.emitted,
+       `${r.emitted} emitted, ${r.cut} cut, ${r.escaped} escaped`)
 }
 
 console.log(`limiter on Dawn: ${pass} passed, ${fail} failed`)
