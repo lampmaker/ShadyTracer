@@ -13,7 +13,7 @@
 //======================================================================================================================
 
 import { baked } from '../../builder/bake.js'
-import { sceneConstantsWGSL, NO_LIGHT_FACES } from '../../lib/pathtracer/core/uniforms.schema.js'
+import { sceneConstantsWGSL, NO_LIGHT_FACES, NO_SECTION_BOX } from '../../lib/pathtracer/core/uniforms.schema.js'
 import { circle, box, smin, smax } from '../../help/widgets.js'
 
 /* THE SHAPES' DISTANCES AND THE BLEND, written once, the same in every mode (scene_api.js's are in every kernel) */
@@ -40,7 +40,9 @@ export function codegen(scene) {
 /** BAKED: codegen's scene through the engine's bake; the text it compiles is its constants, then its code */
 export function bake(scene) {
     const b = baked(codegen(scene)), head = sceneConstantsWGSL(b)
-    return { wgsl: (head.startsWith(NO_LIGHT_FACES) ? head.slice(NO_LIGHT_FACES.length) : head).trimEnd() + '\n' + b.wgsl, baked: b }
+    // the stubs of what a flat scene has none of (light faces, a section box) left out of the text a figure shows
+    const shown = [NO_LIGHT_FACES, NO_SECTION_BOX].reduce((h, stub) => h.startsWith(stub) ? h.slice(stub.length) : h, head)
+    return { wgsl: shown.trimEnd() + '\n' + b.wgsl, baked: b }
 }
 /* AS DATA: one text, and the records it reads -- REC numbers a shape: kind (0 circle, 1 box), join (0 union, 1 subtract),
    x, y, a, b (a radius, or a box's half sizes), k */

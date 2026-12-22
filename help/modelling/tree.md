@@ -88,7 +88,8 @@ Hide it with the eye to see the scene whole again. One a scene.
 
 Each object is cut where it is, so an LED inside its dome, or a lens in its holder, stays itself and shows its own cut
 face. Doing the same by hand, a group of everything less a box, would make all of it one shape and the LED would vanish
-into the dome. Lights are cut too, but they still shine from their whole face, so the lighting is the lamp's as it is.
+into the dome. Lights are cut too, and a part of a light's face the box takes away gives no light, in the picture and on
+the Optics page, where that light is counted as cut rather than emitted.
 
 Two settings in its Properties:
 
@@ -97,9 +98,8 @@ Two settings in its Properties:
   through it.
 - **limit the rays**: on, the box's walls stop the optics trace's rays, as a ray limiter does: a ray that reaches
   a wall, from either side, ends there and is counted as detected. A lamp inside an intersecting box is then traced
-  only up to the box. The box cuts the lights too: no ray leaves a part of a light the box takes away (outside an
-  intersecting box, inside a subtracting one), and that light is counted as cut, not emitted. Only for the optics
-  trace (the Optics page), with the scene's analysis on; the picture does not change.
+  only up to the box. Only for the optics trace (the Optics page), with the scene's analysis on; the picture does not
+  change.
 
 Each is a compile.
 

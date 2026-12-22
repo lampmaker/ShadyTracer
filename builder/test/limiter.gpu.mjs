@@ -176,9 +176,10 @@ for (const data of [false, true]) {
     ok('the box moved by its uniform alone, over the whole light: all of it shines', Math.abs(r.emitted - 100) < 1e-6 && r.cut < 1e-6, `${r.emitted} emitted, ${r.cut} cut`)
 }
 {
-    // not limiting the rays: the light whole, as before
+    // not limiting the rays: the light still cut (its face is cut away with the rest), the rest going on past the walls
     const r = await trace(boxSceneAt({ x: 7.5 }, { x: 15, y: 30, z: 10 }, 'intersect', false))
-    ok('the rays not limited: the light shines whole', Math.abs(r.emitted - 100) < 1e-6 && r.cut < 1e-6, `${r.emitted} emitted, ${r.cut} cut`)
+    ok('the rays not limited: the light still cut, what shines going on past the box', Math.abs(r.emitted - 50) < 2 && Math.abs(r.emitted + r.cut - 100) < 1e-6 && r.escaped > 0.9 * r.emitted,
+       `${r.emitted} emitted, ${r.cut} cut, ${r.escaped} escaped`)
 }
 
 console.log(`limiter on Dawn: ${pass} passed, ${fail} failed`)

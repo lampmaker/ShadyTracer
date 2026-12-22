@@ -155,7 +155,9 @@ function scene() {
            ['subtract', 3, M.toTree(d).section.chain.map(() => 16), tag])
         ok(`${how}: ...its size's and frames' uniforms the scene's own`,
            [sc.sectionClip.size, ...sc.sectionClip.chain.map(g => g.name)].every(k => k in (sc.uniforms || {})), JSON.stringify(sc.sectionClip))
-        ok(`${how}: ...and none when it stops no ray`, plain.sectionClip === undefined)
+        ok(`${how}: ...and when it stops no ray, the box still handed over, its walls no tag`, plain.sectionClip?.mode === 'subtract' && plain.sectionClip.tag === 0)
+        ok(`${how}: the box's question for light sampling in every copy (SECTION_BOX, sectionBoxPoint, sectionBoxHalf)`,
+           [sc.wgsl, sc.pickWgsl, plain.wgsl].every(w => /const SECTION_BOX: u32 = 1u;/.test(w) && /fn sectionBoxPoint\(/.test(w) && /fn sectionBoxHalf\(/.test(w)))
     }
     M.setSection(d, 'cut', { mode: 'intersect' })
     ok('intersecting, the walls too', /let c = box;/.test(fn(generate(...M.generateArgs(d)).opticsWgsl)) && /let w = abs\(box\);/.test(fn(generate(...M.generateArgs(d)).opticsWgsl)))
@@ -206,6 +208,7 @@ function scene() {
     M.setEnabled(d, 'cut', false)
     ok('hidden, the scene is the text it is without one', generate(...M.generateArgs(d)).wgsl === plain.wgsl)
     ok('...as data too', generate(...M.generateArgs(d, { data: true })).wgsl === plainData.wgsl)
+    ok('...and no box handed to the optics trace, no light cut', generate(...M.generateArgs(d)).sectionClip === undefined)
     M.setEnabled(d, 'cut', true); M.setEnabled(d, 'frame', false)
     ok('...and so is a box whose group is hidden', !generate(...M.generateArgs(d)).wgsl.includes(SECTION_FN))
 }

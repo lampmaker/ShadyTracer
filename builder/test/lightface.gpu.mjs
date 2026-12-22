@@ -174,7 +174,7 @@ async function run(scene, body, input, n) {
     M.addLight(d, 'root', { id: 'led', shape: 'rectangle', params: { width: 0.1, height: 0.05 }, transform: at(0, 0, 0.6, 180, 0, 0) })
     const auto = generate(...M.generateArgs(d, { id: 'lf-auto' }))
     M.setTolerance(d, 10 * 1e-4 * auto.extent)                    // ten times the automatic (photometry.js EPS_SHARE)
-    const scene = generate(...M.generateArgs(d, { id: 'lf-render' }))
+    const baseScene = generate(...M.generateArgs(d, { id: 'lf-render' })), scene = baseScene
     const L = scene.uniforms.emissiveLuminance_led.def
     const face = sourceTable(d).sources[0]
 
@@ -182,7 +182,7 @@ async function run(scene, body, input, n) {
     const target = WG.device.createTexture({ size: [W, H], format: WG.format, usage: GPUTextureUsage.RENDER_ATTACHMENT }).createView()
     const cam = CAMERA({ aspect: W / H, fov: 50, up: [0, 0, 1] })
     cam.setPose({ pos: [0, -1.2, 0.35], target: [0, 0, 0], up: [0, 0, 1] })
-    const render = async (over, samples) => {
+    const render = async (over, samples, scene = baseScene) => {
         const Q = { w: W, h: H, resetframecount: 1 }
         const R = RAYTRACER(WG, null, Q, scene)
         R.hud = () => { }
@@ -221,7 +221,7 @@ async function run(scene, body, input, n) {
         return t > 0 ? [eye[0] + dv[0] * t, eye[1] + dv[1] * t] : null
     }
     // E at (x, y, 0): L times the sum of cos cos / r^2 dA over the face, by the midpoint rule
-    const irradiance = (x, y, N = 24) => {
+    const irradiance = (x, y, N = 24, keep = null) => {
         const c = face.origin, u = face.u, n = face.normal, h = face.half, v = cross(n, u)
         const dA = (2 * h[0] / N) * (2 * h[1] / N)
         let E = 0
@@ -229,6 +229,7 @@ async function run(scene, body, input, n) {
             const a = ((i + 0.5) / N * 2 - 1) * h[0], b = ((j + 0.5) / N * 2 - 1) * h[1]
             const dd = [0, 1, 2].map(k => c[k] + u[k] * a + v[k] * b - [x, y, 0][k]), r2 = dd[0] ** 2 + dd[1] ** 2 + dd[2] ** 2, r = Math.sqrt(r2)
             const cosF = dd[2] / r, cosL = -(n[0] * dd[0] + n[1] * dd[1] + n[2] * dd[2]) / r
+            if (keep && !keep(c[0] + u[0] * a + v[0] * b)) continue           // a part of the face a section box took away
             if (cosF > 0 && cosL > 0) E += cosF * cosL / r2 * dA
         }
         return L * E
@@ -272,6 +273,35 @@ async function run(scene, body, input, n) {
         ok(`light sampling on is the closed form, ${pm(pOn)}`, region.length > 200 && agree(pOn, 0.01), pm(pOn))
         ok(`light sampling off is the closed form (the face alone glowing, as light sampling and the photons see it), ${pm(pOff)}`, agree(pOff, 0.02), pm(pOff))
         ok(`...and on is off, pixel by pixel, ${pm(p)}`, agree(p, 0.02), pm(p))
+    }
+
+    /* A SECTION BOX TAKING HALF THE FACE AWAY (0.next; the user, 2026-12-22: "also in the rendered picture"): a subtracting
+       box over the face's +x half, well above the floor. The camera's paths meet only the half left (the cut is the SDF's);
+       light sampling must draw from that half alone (scene_api.js / tracebasics.js sectionCutsLight), or with it on the
+       floor gets the whole face's light while off gets half's. Both against the closed form of the half left. */
+    const b = M.addSectionBox(d, 'root', { transform: at(0.5, 0, 0.6), size: { x: 1, y: 0.4, z: 0.2 } })
+    M.setSection(d, b.id, { mode: 'subtract' })
+    const cutScene = generate(...M.generateArgs(d, { id: 'lf-cut' }))
+    const keepX = x => x < 0
+    const predCut = region.map(i => {
+        const px = i % W, py = (i - px) / W
+        let s = 0
+        for (let a = 0; a < 4; a++) for (let b2 = 0; b2 < 4; b2++) { const q = floorAt(px + (a + 0.5) / 4, py + (b2 + 0.5) / 4); s += irradiance(q[0], q[1], 24, keepX) }
+        return ALBEDO / Math.PI * s / 16
+    })
+    const closedCut = img => {
+        const q = region.map((i, k) => img[i] / predCut[k]), n = q.length, m = q.reduce((s2, x) => s2 + x, 0) / n
+        return { mean: m, se: Math.sqrt(q.reduce((s2, x) => s2 + (x - m) ** 2, 0) / (n - 1) / n) }
+    }
+    const cOn = await render({ nee: 1 }, 512, cutScene), cOff = await render({ nee: 0 }, 8192, cutScene)
+    ok('the two renders with the box ran', cOn.err === null && cOff.err === null, `${cOn.err} | ${cOff.err}`)
+    if (cOn.err === null && cOff.err === null) {
+        const pOn = closedCut(cOn.img), pOff = closedCut(cOff.img), p = paired(cOn.img, cOff.img)
+        console.log(`  ...half the face taken away by a section box: light sampling on ${pm(pOn)} of the half's closed form, off ${pm(pOff)}; on ${pm(p)} of off`)
+        const agree = (q, floor) => Math.abs(q.mean - 1) < Math.max(floor, 3.5 * q.se)
+        ok(`half the face cut: light sampling on is the half's closed form, ${pm(pOn)}`, agree(pOn, 0.015), pm(pOn))
+        ok(`...off too, ${pm(pOff)}`, agree(pOff, 0.03), pm(pOff))
+        ok(`...and on is off, pixel by pixel, ${pm(p)}`, agree(p, 0.03), pm(p))
     }
 }
 

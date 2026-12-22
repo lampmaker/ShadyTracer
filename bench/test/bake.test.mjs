@@ -68,7 +68,7 @@ for (const [key, label, file] of SCENES) {
 
 /* THE LITERALS (uniforms.schema.js wgslLiteral): scalars as they always were, vectors and matrices whole */
 {
-    const lit = (type, def) => sceneConstantsWGSL({ wgsl: 'const LIGHT_FACES: u32 = 0u;', constants: { k: { type, def } } }).trim()
+    const lit = (type, def) => sceneConstantsWGSL({ wgsl: 'const LIGHT_FACES: u32 = 0u; const SECTION_BOX: u32 = 0u;', constants: { k: { type, def } } }).trim()
     ok('f32 whole and not, u32, i32: as before', lit('f32', 1) === 'const k: f32 = 1.0;' && lit('f32', 0.5) === 'const k: f32 = 0.5;'
         && lit('u32', 3) === 'const k: u32 = 3u;' && lit('i32', -2) === 'const k: i32 = -2;', [lit('f32', 1), lit('f32', 0.5), lit('u32', 3)].join(' | '))
     ok('...an f32 at 1e21 or more without the ".0" a number in exponent form cannot take', lit('f32', 1e30) === 'const k: f32 = 1e+30;' && lit('f32', -2e21) === 'const k: f32 = -2e+21;', lit('f32', 1e30))
