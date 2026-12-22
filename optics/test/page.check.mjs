@@ -25,7 +25,7 @@
 //   the data: the map switched to the far field on a plane re-shapes the data table and redraws; a map
 //     whose choice that map cannot show says so
 //   colour mixing: not in the Analysis pane; a window of its own, filled when it is opened
-//   rays of before an edit (0.next): drawn faint and said in the drawer until a trace of the scene as it is; not after a
+//   rays of before an edit (0.91.1): drawn faint and said in the drawer until a trace of the scene as it is; not after a
 //     bake, nor by a trace started while an apply runs; the kernels prepared while the scene is built
 //   the rays in the view's analysis drawer: their switch and settings; on, a scene with no light or a light the
 //     trace skips is said under their buttons, with why
@@ -731,7 +731,7 @@ await p.evaluate(() => { CHECK.busy = true })
 rl = await raysLoop('', 'Unknown uniform')
 await p.evaluate(() => { CHECK.busy = false })
 ok('...one failing while a scene is being built: let go', rl.goOn && rl.living, JSON.stringify(rl))
-/* RAYS OF BEFORE AN EDIT (0.next): faint and said, until a trace of the scene as it is now has come in */
+/* RAYS OF BEFORE AN EDIT (0.91.1): faint and said, until a trace of the scene as it is now has come in */
 {
     const traced = () => p.evaluate(() => { CHECK.O.liveGet(); CHECK.O.liveOnResult({}) })
     const look = async () => ({ dim: await p.evaluate(() => CHECK.O.pathStyle.brightness / CHECK.bright), note: await raysNote() })

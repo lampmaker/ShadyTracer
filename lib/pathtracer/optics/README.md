@@ -109,7 +109,7 @@ The UI is `optics/page.js`, the Optics page beside Builder: the **Rays** (one ra
 - A run publishes nothing: its paths are recorded and never drawn. It also gives the trace its seed back at the end (each batch draws its own), so the rays drawn after an analysis are the rays drawn before it.
 - **Why:** the drawer drew whatever was in the trace buffer, which every trace clears first. While the rays were the only thing tracing between two frames that was the same thing. The page's Live analysis runs its batches between two of the rays' traces, and each batch -- other rays, traced to the end -- would have flashed over the view, and every round would have drawn other rays.
 
-**Kernels and scene swaps** (0.next).
+**Kernels and scene swaps** (0.91.1).
 - The kernels inline the scene, so each build shown (an edit with new code, the background bake) needs its own. A trace whose scene is swapped while they compile lets that compile go and takes the scene shown now; the compile goes on into the pipeline cache.
 - `O.prepare()` starts the compile for the scene shown without tracing or holding the module: the page asks for it while the renderer builds, so the two compile side by side.
 - `O.tracing()` is what the bake waits for: a run or a step, and a trace (`O.trace`) only while its kernels compile.

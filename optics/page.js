@@ -413,7 +413,7 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
         // the colon that leads into the list below it)
         view?.analyse.mark('rays', V.show ? { icon: 'rays', tip: problem ? `rays (${problem.split('\n')[0].replace(/:$/, '')})` : 'rays' } : null)
     }
-    /* RAYS OF BEFORE AN EDIT, SHOWN AS SUCH (0.next; the user, 2026-12-22: the rays stay in the old geometry for seconds
+    /* RAYS OF BEFORE AN EDIT, SHOWN AS SUCH (0.91.1; the user, 2026-12-22: the rays stay in the old geometry for seconds
        after an edit, and "it is unclear what triggers a rebuild"). They are traced again every frame, so nothing needs
        triggering -- but not while the scene is built, nor while the trace's own kernels for it compile, and the lines
        drawn meanwhile looked like any others. Drawn faint now, and the drawer says what they wait for. WHICH STATE THE
