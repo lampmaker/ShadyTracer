@@ -404,7 +404,7 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
        drawer's badges and its button's title */
     let raysSaid = null
     const raysSay = () => {
-        const problem = V.show ? raysProblem() : null
+        const problem = !V.show ? null : [raysOld && raysWait(), raysProblem()].filter(Boolean).join('\n') || null
         const key = `${V.show}\n${problem}`
         if (key === raysSaid) return
         raysSaid = key
@@ -413,13 +413,36 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
         // the colon that leads into the list below it)
         view?.analyse.mark('rays', V.show ? { icon: 'rays', tip: problem ? `rays (${problem.split('\n')[0].replace(/:$/, '')})` : 'rays' } : null)
     }
+    /* RAYS OF BEFORE AN EDIT, SHOWN AS SUCH (0.next; the user, 2026-12-22: the rays stay in the old geometry for seconds
+       after an edit, and "it is unclear what triggers a rebuild"). They are traced again every frame, so nothing needs
+       triggering -- but not while the scene is built, nor while the trace's own kernels for it compile, and the lines
+       drawn meanwhile looked like any others. Drawn faint now, and the drawer says what they wait for. WHICH STATE THE
+       DRAWN RAYS ARE OF: the builder's edits and live values, and the builds shown other than the bake's (the same
+       scene). Taken as a trace starts, and not while an apply runs: the document is ahead of the scene shown then. */
+    const OLD_AFTER = 400, OLD_DIM = 0.25
+    let raysOld = false, sceneBuilds = 0, builtScene = null, drawnState = null, oldSince = null
+    RT.onCompile?.(() => { if (RT.scene !== builtScene) { builtScene = RT.scene; if (!builtScene?.baked) sceneBuilds++ } })
+    const editState = () => [BUILDER?.current, BUILDER?.revision, BUILDER?.liveEdits, sceneBuilds].join('|')
+    const stateToTrace = () => BUILDER?.applying || RT.sceneBusy?.() ? null : editState()
+    const raysTraced = state => { if (state != null) { drawnState = state; raysFresh() } }
+    const raysWait = () => 'rays of before the last edit: ' + (held && !LIVE.on ? 'traced again when the analysis ends'
+        : BUILDER?.applying || RT.sceneBusy?.() ? 'waiting for the scene to be built' : O.compiling ? 'compiling the ray trace for the new scene' : 'tracing')
+    const raysLight = () => V.brightness * (raysOld ? OLD_DIM : 1)
+    const raysFresh = () => {
+        if (!V.show || drawnState == null || drawnState === editState()) oldSince = null
+        else oldSince ??= performance.now()
+        const old = oldSince != null && performance.now() - oldSince >= OLD_AFTER
+        if (old !== raysOld) { raysOld = old; O.drawPaths(V.show, { brightness: raysLight() }) }
+        raysSay()
+    }
+    setInterval(raysFresh, 200)
     const showRays = on => {
         V.show = !!on
         if (raysBtn) lit(raysBtn, V.show)
         if (!V.show) { raysSay(); O.live(false); O.drawPaths(false); return }
         push()
         raysSay()
-        O.drawPaths(true, { colorMode: V.colour, brightness: V.brightness, maxOpl: oplLimit() })
+        O.drawPaths(true, { colorMode: V.colour, brightness: raysLight(), maxOpl: oplLimit() })
         // an analysis has the module: Live traces them between its rounds, and ▶ Run's end starts them (pauseRays)
         if (held) return
         /* THROUGH A STRUCTURAL EDIT, as Live's rounds (liveRounds below): nothing traced while a scene is built or swapped
@@ -427,14 +450,15 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
            of the new scene. Only one that fails with the scene as it was switches the rays off. They switched off at
            any failure (the user, 2026-10-28: "often shuts off ... need to manually enable the ray view"), and every
            edit that rebuilds the scene, the background bake once the edits stand still among them, is such a window. */
-        let scene = null, builds = 0
+        let scene = null, builds = 0, state = null
         O.live(true, () => {
-            if (sceneBusy()) return null
+            // the rays' kernels compile beside the renderer's, not after them (index.js prepare)
+            if (sceneBusy()) { O.prepare?.(); return null }
             push()
-            scene = RT.scene; builds = LIVE.builds
+            scene = RT.scene; builds = LIVE.builds; state = stateToTrace()
             return { rays: T.rays | 0, steps: T.steps | 0 }
         }, (r, err) => {
-            if (!err) return
+            if (!err) return raysTraced(state)
             if (RT.scene !== scene || LIVE.builds !== builds || sceneBusy()) return true
             say(`rays stopped: ${err.message}`); showRays(false)
         })
@@ -454,8 +478,10 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
     const raysBetween = async () => {
         const scene = RT.scene
         push()
+        const state = stateToTrace()
         try {
             await O.trace({ rays: T.rays | 0, steps: T.steps | 0 })
+            raysTraced(state)
         } catch (e) {
             // a scene swapped under them, as under a round (liveRounds): traced again after the next round
             if (RT.scene !== scene || RT.sceneBusy?.()) return
@@ -513,7 +539,7 @@ export function installOpticsPage(host, { RT, WG, BUILDER, tableIn, onEdit = () 
         /* additive: a line's brightness adds up where rays overlap, so a dense bundle saturates at
            what reads as faint for one ray -- the default is low for that reason (0.25 was 10x too bright) */
         f.addBinding(V, 'brightness', { label: 'brightness', min: 0.0002, max: 1, step: 0.0002 })
-            .on('change', () => O.drawPaths(V.show, { brightness: V.brightness }))
+            .on('change', () => O.drawPaths(V.show, { brightness: raysLight() }))
         // the lights the rays start from, and the ones they do not with why: the Analysis pane's Sources, here too
         f.addBinding(SRC, 'text', { readonly: true, label: 'lights', multiline: true, rows: 3 })
         lit(raysBtn, false)

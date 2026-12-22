@@ -246,7 +246,13 @@
         starts, and the background bake swapped its build in while they compiled: the run then bound the new scene's
         buffers to kernels made for the old, and the GPU refused the bind group ("Missing: sceneData"; an add-in that
         edits the scene and runs at once, the user, 2026-12-22). The module now compiles again until its kernels are the
-        scene's shown, and the bake waits for a trace to end (<code>OPTICS.tracing()</code>, <code>builder/baker.js</code>).</li>
+        scene's shown, and the bake waits for a run to end (<code>OPTICS.tracing()</code>, <code>builder/baker.js</code>).</li>
+      <li><strong>Rays seconds behind an edit.</strong> After an edit the live rays stayed in the old geometry for
+        seconds, often with the bake already done (the user, 2026-12-22). Once a bake was shown, the rays' next trace
+        compiled its kernels for the baked build and waited for them; an edit meanwhile put the editing build back, whose
+        kernels were ready, but the trace first sat out a compile nobody needed any more. A compile is now let go as soon
+        as another scene is shown, the rays' kernels for a new scene compile beside the renderer's, and rays of before an
+        edit are drawn faint until they are traced again (<code>optics/page.js</code>, <code>raysFresh</code>).</li>
     </ul>
   </div>
 </section>
