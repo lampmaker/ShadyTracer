@@ -149,7 +149,7 @@ function scene() {
         eq(`${how}: the box the optics pick's last tag, and a role the kernels stop a ray at`, [sc.opticsTags[tag - 1], sc.detectorTags.includes(tag)], ['cut', true])
         ok(`${how}: ...its wall capturing that tag`, fn(sc.opticsPickWgsl).includes(`HIT_TAG = ${tag}u;`), fn(sc.opticsPickWgsl))
         ok(`${how}: ...and the picture's pick no tag for it`, !sc.tags.includes('cut'))
-        // the lights it cuts (0.next): where the optics generator finds the box, and its walls' tag for the shade
+        // the lights it cuts (0.91.0): where the optics generator finds the box, and its walls' tag for the shade
         eq(`${how}: the box handed to the optics trace -- its mode, size, frames and walls' tag`,
            [sc.sectionClip?.mode, sc.sectionClip?.sizeDef?.length, sc.sectionClip?.chain?.map(g => g.def.length), sc.sectionClip?.tag],
            ['subtract', 3, M.toTree(d).section.chain.map(() => 16), tag])

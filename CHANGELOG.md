@@ -16,6 +16,30 @@ for example "ShadyTracer 0.1.0 · 1819ac6 (main)". So no hash is written here.
 **Each entry** says what changed and **what to look at**: what only the user's card or eye can confirm,
 as PLAN.md does.
 
+## 0.91.0 — 2026-12-22
+
+**An optics run started right after an edit no longer fails when the background bake swaps its build in.** The run
+compiled its kernels for the editing build, the bake swapped the baked build in meanwhile, and the run bound the baked
+build's buffers to kernels made for the other: "BindGroup(0) resource validation failed. Missing: sceneData (binding 5),
+scnRecs (binding 6)". An add-in that changes the scene and then runs the optics hit it every time (the caustics
+add-in's Measure). The optics module now compiles again until its kernels are for the scene shown, binds that scene's
+buffers, and says when it is tracing (`OPTICS.tracing()`); the bake waits for a trace to end before it swaps.
+
+**What to look at:** make an edit that compiles (an object's optics role, say) and press ▶ Run in the Analysis pane at
+once, with the background bake on: the run ends with its numbers, and the status bar says the bake after it.
+
+**A section box now cuts the lights too.** A part of a light's face the box takes away (outside an intersecting box, or
+inside a subtracting one) gives no light, in the rendered picture and in the optics trace. Light sampling and the
+light's photons draw nothing from it, and the cut part no longer glows. On the Optics page that light is counted as cut
+at the source and left out of *emitted*. Moving the box (its frame or size) needs no compile. Also fixed: with *limit the
+rays* on, a ray meeting one of the box's walls at a glancing angle could pass through it (the wall's normal faced the
+side the march stopped on); the walls now stop a ray from either side.
+
+**What to look at:** a lamp half inside a section box. In the picture, the floor under it is lit by the half that is
+left only. On the Optics page, the emitted flux is about the share of the light's face that is left, and with *limit
+the rays* on and an intersecting box no ray is drawn outside the box. A lamp wholly inside a subtracting box gives no
+light.
+
 ## 0.90.0 — 2026-12-22
 
 **Projects can be kept as files in a folder on this PC.** In Chrome and Edge the Project panel has a second list under

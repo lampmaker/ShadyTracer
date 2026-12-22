@@ -275,7 +275,7 @@ async function run(scene, body, input, n) {
         ok(`...and on is off, pixel by pixel, ${pm(p)}`, agree(p, 0.02), pm(p))
     }
 
-    /* A SECTION BOX TAKING HALF THE FACE AWAY (0.next; the user, 2026-12-22: "also in the rendered picture"): a subtracting
+    /* A SECTION BOX TAKING HALF THE FACE AWAY (0.91.0; the user, 2026-12-22: "also in the rendered picture"): a subtracting
        box over the face's +x half, well above the floor. The camera's paths meet only the half left (the cut is the SDF's);
        light sampling must draw from that half alone (scene_api.js / tracebasics.js sectionCutsLight), or with it on the
        floor gets the whole face's light while off gets half's. Both against the closed form of the half left. */

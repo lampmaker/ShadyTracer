@@ -1075,7 +1075,7 @@ export function generate(tree, opts = {}) {
     }
     const result = { ...out, carryUniforms: false, pickWgsl: picked.wgsl, tags: picked.tags, detectors, detectorTags, passes, extent,
                      ...(opticsReach > 0 && Number.isFinite(opticsReach) ? { opticsReach } : {}),
-                     /* ...AND THE LIGHTS IT CUTS (0.next; the user, 2026-12-22: "a part of the source outside the box should give
+                     /* ...AND THE LIGHTS IT CUTS (0.91.0; the user, 2026-12-22: "a part of the source outside the box should give
                         no light"): where the optics trace's generator finds the box -- its frames' and size's uniforms, by
                         name and as made -- to draw no ray from a part of a light the box takes away (optics/index.js
                         sectionUniforms, kernels.js optSectionCuts) */
@@ -1295,7 +1295,7 @@ function emitSection(e, S, { uniforms, matConst, wall = false, wallTag = 0, ligh
                 : '    let c = -box;                    // subtract: what is inside the box taken away')
     e.raw(`    if (c > 0.0) { C.a = MAT_AIR; C.insideW = -1.0e7; }      // ${inter ? 'outside' : 'in'} the box: nothing, the air`)
     e.raw(`    if (c > C.s.w) { C.s = VEC4(0.0, 0.0, 0.0, c); C.m = ${matConst(S.material)}; }`)
-    /* A LIGHT'S FACE DOES NOT GLOW WHERE THE BOX TOOK IT AWAY (0.next): the march calls a point within the tolerance a hit,
+    /* A LIGHT'S FACE DOES NOT GLOW WHERE THE BOX TOOK IT AWAY (0.91.0): the march calls a point within the tolerance a hit,
        so where the box cuts through a face a sliver of it past the cut, nearer the face than the wall, was still met and
        still glowed -- the rim a face's own edge had until 0.79.0 (object(), a light's face), now at the cut: half a
        0.1 x 0.05 m face read 1.0878 +- 0.0212 of its closed form with light sampling off at ten times the tolerance
@@ -1329,7 +1329,7 @@ function emitSection(e, S, { uniforms, matConst, wall = false, wallTag = 0, ligh
     }
     e.raw('    return C;')
     e.raw('}')
-    /* ...AND THE LIGHTS IT CUTS (0.next; the user, 2026-12-22: "a part of the source outside the box gives no light", "also in
+    /* ...AND THE LIGHTS IT CUTS (0.91.0; the user, 2026-12-22: "a part of the source outside the box gives no light", "also in
        the rendered picture"): where a point of the scene sits in the box's frame, and the box's half sizes with its mode
        (1 subtract, 2 intersect), which light sampling asks of a point it drew on a light's face (scene_api.js
        sectionCutsLight; shade's from the table the surface kernel writes, tracebasics.js FACE_TABLE_WRITE) */
@@ -1491,7 +1491,7 @@ function emitScene(tree, { id = 'built', title = 'Scene builder', pick = false, 
        a light stopped emitting its own: the builder's probe of every such scene failed to compile
        (validate.js; the user's console, 2026-10-01), where no kernel did. */
     if (!lights.length) e.raw(NO_LIGHT_FACES)
-    if (!section) e.raw(NO_SECTION_BOX)          // ...and so for a section box (0.next; emitSection), the same way
+    if (!section) e.raw(NO_SECTION_BOX)          // ...and so for a section box (0.91.0; emitSection), the same way
     const preludeLines = e.lines.length
 
     /* THE FUNCTIONS BLOCK: the document's own helpers, before everything that might call them.

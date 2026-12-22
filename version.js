@@ -25,7 +25,7 @@
 //======================================================================================================================
 
 export const NAME = 'ShadyTracer'
-export const VERSION = '0.90.0'
+export const VERSION = '0.91.0'
 
 let REV = null
 

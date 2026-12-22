@@ -125,7 +125,7 @@ the CI's list read from CLAUDE.md. *Read:* rtiow, pbr.
    each nested solid where it is where a group less a box would have made them one (section.js, codegen.js THE
    CROSS-SECTION), or (0.90.0) one intersection, max(d, box); and its walls as a ray limiter in the optics copies alone,
    |box| with the box's own gradient for a normal (differences across the crease failed the detector's facing test),
-   stopping a ray from either side (a glancing ray stopped past the wall read as leaving); and (0.next) the box
+   stopping a ray from either side (a glancing ray stopped past the wall read as leaving); and (0.91.0) the box
    cutting the lights, in the picture and the optics trace: light sampling and the photons drawing nothing from a part of
    a face it takes away (scene_api.js sectionCutsLight, shade's from the face table; kernels.js optSectionCuts), and
    that part glowing no more (the tolerance's sliver past the cut, as a face's own edge once had);

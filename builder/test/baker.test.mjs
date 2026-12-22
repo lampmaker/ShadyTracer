@@ -5,7 +5,7 @@
 // No GPU: whether the baked scene draws what the edit build draws is bake.gpu.mjs's (every camera ray the same), and
 // whether it is faster the user's card's (Tests > bake). What is checked here:
 //   - the baker over stand-ins, on a clock of its own: nothing while switched off; a bake only once the edits have stood
-//     still for IDLE_MS, the scene shown and nothing else under way (an optics trace among it, 0.next); compiled, then swapped in; an edit during the
+//     still for IDLE_MS, the scene shown and nothing else under way (an optics trace among it, 0.91.0); compiled, then swapped in; an edit during the
 //     compile drops it (no swap), and the next quiet moment bakes again; a bake that will not compile is not tried
 //     again until the edits move; switched off with the baked scene shown, the editing build asked back;
 //   - the real builder over a stand-in renderer: the scene shown baked (every value a constant but the culling boxes),
@@ -83,7 +83,7 @@ const tickUntil = async (B, clock, ms, step = 250) => { for (let t = 0; t <= ms;
     RT.offscreenBusy = () => true
     await tickUntil(B, clock, IDLE_MS * 3)
     RT.offscreenBusy = () => false
-    tracing = true                                        // the host's own: an optics trace (app.html, 0.next)
+    tracing = true                                        // the host's own: an optics trace (app.html, 0.91.0)
     await tickUntil(B, clock, IDLE_MS * 3)
     tracing = false
     ok('nothing while the builder applies, another scene is shown, the renderer builds, it renders offscreen (a recording), or the host says it is busy (an optics trace)', calls.pre === 5)

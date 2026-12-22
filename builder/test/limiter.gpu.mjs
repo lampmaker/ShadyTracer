@@ -151,7 +151,7 @@ for (const data of [false, true]) {
     ok('a subtracting box\'s floor stops every ray before the sheet, past the scene\'s radius too', r.escaped < 1e-3 * r.emitted && Math.abs(r.detected - r.emitted) < 1e-3 * r.emitted, `${r.escaped} escaped, ${r.detected} detected`)
 }
 
-/* ...AND THE LIGHT IT CUTS (0.next; the user, 2026-12-22: "a part of the source outside the box should give no light; with
+/* ...AND THE LIGHT IT CUTS (0.91.0; the user, 2026-12-22: "a part of the source outside the box should give no light; with
    subtract, no light inside the box"). The light's face is 2 x 2 mm at the origin. */
 for (const data of [false, true]) {
     const how = data ? 'as data' : 'codegen'
