@@ -205,7 +205,7 @@ export function createProjectStore({ backend = memoryProjects(), now = () => Dat
             await backend.write([], id)
         },
         /**
-         * SCENES PUT INTO ANOTHER PROJECT (0.next, the Project panel's Copy to / Move to project): `docs` (scene
+         * SCENES PUT INTO ANOTHER PROJECT (0.90.0, the Project panel's Copy to / Move to project): `docs` (scene
          * documents) added at the end of project `id`, a title it already has given a number (project.js importScenes).
          * Its session -- the scene it was left on, the settings -- is not touched. Returns { meta, keys }. Read first, as
          * open does: a project that cannot be read is refused and stays as it was (nothing is overwritten that could

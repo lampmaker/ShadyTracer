@@ -464,7 +464,7 @@
             projectBackend = memoryProjects();
             storeNote = 'this browser refused storage: the work lasts this visit (File › Export ▸ Project file keeps it)';
         }
-        /* PROJECTS ON THIS PC (workspace/folder.js, 0.next): the folder chosen once, its projects listed with the browser's
+        /* PROJECTS ON THIS PC (workspace/folder.js, 0.90.0): the folder chosen once, its projects listed with the browser's
            while the browser lets this page use it -- which after a restart takes a click in the Project panel */
         const FOLDER = window.FOLDER = createFolderPlace({ kv: storeNote ? memoryKv() : indexedDbKv() });
         try { await FOLDER.load(); } catch (e) { console.warn('[folder] not read:', e?.message); }

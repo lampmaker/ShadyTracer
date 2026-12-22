@@ -1,5 +1,5 @@
 //======================================================================================================================
-// PROJECTS ON THIS PC -- a folder on the disk, chosen once, where each project is a file (0.next). The user, 2026-12-21:
+// PROJECTS ON THIS PC -- a folder on the disk, chosen once, where each project is a file (0.90.0). The user, 2026-12-21:
 // "Projects in this browser" and "projects on this PC", projects movable between them.
 //
 // WHY A FOLDER AND NOT ONLY THE BROWSER: the browser's storage is one browser's on one computer, cleared with its site
@@ -276,7 +276,7 @@ export function createFolderStore({ dir, kv, now = () => Date.now() }) {
             const w = r.workspace ?? { project: r.project, current: r.project.scenes[0].key, renderer: {} }
             return S.create({ name, project: w.project, session: { current: w.current, renderer: w.renderer } })
         },
-        /** As the browser store's (0.next, the Project panel's Copy to project). */
+        /** As the browser store's (0.90.0, the Project panel's Copy to project). */
         async addScenes(id, docs) {
             if (!docs?.length) throw new Error('no scene to add')
             const { workspace: w } = await S.read(id)

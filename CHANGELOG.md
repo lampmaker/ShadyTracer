@@ -16,6 +16,48 @@ for example "ShadyTracer 0.1.0 · 1819ac6 (main)". So no hash is written here.
 **Each entry** says what changed and **what to look at**: what only the user's card or eye can confirm,
 as PLAN.md does.
 
+## 0.90.0 — 2026-12-22
+
+**Projects can be kept as files in a folder on this PC.** In Chrome and Edge the Project panel has a second list under
+the browser's, *Projects on this PC*: a folder chosen once (the File System Access API), where each project is one
+`.json` file in the workspace format *Export ▸ Project file* writes, so the files can be backed up, put in git or a
+synced folder, and imported anywhere. A project file put in the folder by hand is listed too; other files are left
+alone. *+ New project here* makes one there, and a project's ⋯ has *Move to this PC* and *Move to this browser*,
+for the one being worked on too. Edits are written into the file as they are made; the camera and settings are kept
+beside it in the browser and written in with the next edit, Ctrl+S, or another project opened, so an orbit does not
+rewrite the file every second. A file changed on the disk by anything else since the page read or wrote it is never
+written over: the save is refused and said, and opening it again shows the disk's version. After a browser restart
+the folder needs one click (*Allow*) before its projects are listed; the start line says so. Firefox and Safari have
+no folder picker and show only the browser's list. A scene can be copied or moved into a project on this PC as into any other (Copy to project ▸ names it "(this PC)"). The autosave now logs a lasting refusal once instead of every
+second.
+
+**What to look at:** in the Project panel, *Choose a folder…*, pick an empty folder, then on the open project ⋯ ›
+Move to this PC: a `.json` file with its name appears in the folder and the panel's line says *saved to
+folder/file*. Edit something and look at the file's time. Restart the browser: the folder's projects wait for
+*Allow*. Open the file in an editor, change a title, then edit in the page: the status bar refuses to write over it.
+
+**A scene can be copied or moved to another project from the Project panel.** A scene card's ⋯ has *Copy to project ▸*
+and *Move to project ▸*, listing the other projects kept in this browser; a card dropped on a project in the panel's
+side column is copied into it, and with Shift held moved. The other project is written in the browser's store and not
+opened: the scene goes at the end of its list, a title it already has numbered, with its camera and the pictures its
+materials use. A move then deletes the scene here as Delete does, so Ctrl+Z brings it back here and the copy there
+stays. A project another tab has open is greyed in the list and refused as a drop, because that tab holds it in memory
+and would save over the added scene; the last scene of a project cannot be moved out of it.
+
+**What to look at:** with two projects, a card's ⋯ › Copy to project ▸ › the other one, then open that project: the
+scene is at the end. Drag a card onto a project row: the row lights green; drop with Shift held and the card leaves
+this project. Ctrl+Z puts it back.
+
+**The section box has two settings: subtract or intersect, and whether its walls stop the optics trace's rays.**
+*Intersect* keeps only what is inside the box, cut where its walls pass through a solid, and takes away the rest;
+*subtract* is what the box did before. With *limit the rays* on, the box's walls are a ray limiter for the Optics
+page: every ray that reaches one, from either side, ends there, as at a limiter object. A scene file is version 33 (a
+box's `section` settings); a file of 32 reads unchanged, its box subtracting and stopping nothing.
+
+**What to look at:** a section box's Properties, *mode* set to *intersect*: only what is inside the box left, the cut
+faces in the box's material. Then *limit the rays* on, with the scene's analysis on, on the Optics page: the rays
+drawn ending on the box's walls, and no light escaping past them.
+
 ## 0.89.0 — 2026-12-21
 
 **An add-in can keep its own data in the scene** (`st.scene`, docs/ADDINS.md). `st.scene.set(value)` keeps plain JSON

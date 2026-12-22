@@ -253,7 +253,7 @@ const fakeLocks = () => {
     ok('an unreadable project opened last: a fresh one of the demo, and it says which and why', /'Bad' could not be read/.test(s3.note) && s3.meta.id !== bad.id, s3.note)
     ok('...the unreadable one kept unchanged', (await backend.get('project', bad.id)).text === 'not json')
 
-    // SCENES SENT TO ANOTHER PROJECT (0.next): written into it in the store, never opened, its session as it was
+    // SCENES SENT TO ANOTHER PROJECT (0.90.0): written into it in the store, never opened, its session as it was
     const sent = M.setView(P.blankScene('Sent'), { camera: { ...M.CAMERA_DEFAULTS, distance: 7 } })
     const before = (await S.read(other.id)).workspace.current
     const r = await t1.X.sendScenes(other.id, [sent])

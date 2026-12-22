@@ -20,8 +20,8 @@
 //   - a second tab: its own copy, made on its first edit and not over the first tab's
 //   - the Project panel: which project is here and which elsewhere, rename, duplicate, download, open, delete asking, new,
 //     import; this project's scenes opened from it, an example added; a scene copied to another project by its ⋯ and
-//     moved there by a drop with Shift (0.next), not to one another tab has, the last one not moved
-//   - Projects on this PC (0.next): the origin's private file system as the folder (the picker is a person's to answer):
+//     moved there by a drop with Shift (0.90.0), not to one another tab has, the last one not moved
+//   - Projects on this PC (0.90.0): the origin's private file system as the folder (the picker is a person's to answer):
 //     chosen, the project open here moved into it and saved there, its camera by Ctrl+S, a file put there by hand listed,
 //     one changed on the disk not written over, a new project there, one moved back, a file deleted
 // What any of it looks like on the user's screen is the user's to judge.
@@ -528,7 +528,7 @@ ok('Import from file…, a project file: a project of its own, opened', r.info.n
 await p.waitForTimeout(300)
 ok('...the line over the tree names it', /filed/.test(await line()))
 
-// SCENES TO ANOTHER PROJECT (0.next): a card's ⋯ › Copy to project ▸, a card dropped on a project (Shift moves)
+// SCENES TO ANOTHER PROJECT (0.90.0): a card's ⋯ › Copy to project ▸, a card dropped on a project (Shift moves)
 await p.evaluate(() => CHECK.tree.sceneOps.add()); await settle(p)
 await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(300)
 const ids = await p.evaluate(async () => Object.fromEntries((await CHECK.SESSION.list()).map(m => [m.name, m.id])))
@@ -571,7 +571,7 @@ r = await p.$$eval('.shell-dropdown .shell-item', e => e.filter(x => x.querySele
 ok('...the last scene: Move to project greyed', r.length === 1 && r[0], JSON.stringify(r))
 await p.keyboard.press('Escape')
 
-// ---- PROJECTS ON THIS PC (0.next): a folder of files -- the origin's private file system standing in for the one chosen
+// ---- PROJECTS ON THIS PC (0.90.0): a folder of files -- the origin's private file system standing in for the one chosen
 const disk = () => p.evaluate(async () => { const d = await CHECK.opfs(), out = {}; for await (const h of d.values()) if (h.kind === 'file') out[h.name] = await (await h.getFile()).text(); return out })
 const fhead = () => p.evaluate(() => [...document.querySelectorAll('#pv .shell-pv-h')].map(h => h.textContent))
 await p.evaluate(() => CHECK.view.refresh()); await p.waitForTimeout(300)

@@ -113,7 +113,7 @@ for (const data of [false, true]) {
     ok('...and a scene with no limiter or detector says nothing of a reach (the radius as it was)', !('opticsReach' in sc))
 }
 
-/* A SECTION BOX WHOSE WALLS STOP THE RAYS (0.next, version 33; section.js limitRays; the user, 2026-12-21: "the rays stop at
+/* A SECTION BOX WHOSE WALLS STOP THE RAYS (0.90.0, version 33; section.js limitRays; the user, 2026-12-21: "the rays stop at
    the edge of the box"). The light alone with a diffuse sheet over it at z = Z: an intersecting box round the light, its
    walls stopping every ray before the sheet -- and the same box stopping none, the sheet cut away, every ray escaping; a
    subtracting box over the light whose floor is below the sheet, past the scene's radius too. */

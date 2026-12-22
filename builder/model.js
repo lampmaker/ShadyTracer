@@ -184,7 +184,7 @@ export const FORMAT = 'raytracer-scene'
    material, which cuts everything solid inside it away -- the box's walls the cut faces, in its material. One a scene.
    Nothing in a version 31 file changes; a builder of 31 refuses a file of 32 (an object type it does not know), rather
    than drop the box on its first save. */
-/* 33: THE SECTION BOX'S SETTINGS (0.next; section.js; the user, 2026-12-21): `section` on the box, its mode -- subtract, as
+/* 33: THE SECTION BOX'S SETTINGS (0.90.0; section.js; the user, 2026-12-21): `section` on the box, its mode -- subtract, as
    32's boxes did, or intersect, keeping only what is inside -- and whether its walls stop the optics trace's rays. Nothing in
    a version 32 file changes; a builder of 32 refuses a file of 33 rather than subtract a box saved to intersect. */
 export const VERSION = 33

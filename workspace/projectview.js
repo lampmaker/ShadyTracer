@@ -19,12 +19,12 @@
 //                downloads as a file, deletes -- deleting asks, in the row: it is the one thing here no undo brings
 //                back. The project open here and one another tab has cannot be deleted. + New project, Import from
 //                file…, and where they live (the browser's storage, which clearing site data empties).
-//   ON THIS PC   (0.next, workspace/folder.js) under them, where the browser can: a folder chosen once, its projects a
+//   ON THIS PC   (0.90.0, workspace/folder.js) under them, where the browser can: a folder chosen once, its projects a
 //                file each, listed as the browser's are; + New project here; a click owed when the browser asks again for
 //                leave to use it; ⋯ Move to this PC / Move to this browser on any project, the one open here too.
 //   THIS PROJECT its name (renamed in place), Export project file…, and a card per scene: its picture, what is in it,
 //                how long it took to open. A click opens it (a compile) and goes back to the picture; ⋯ as on the cards
-//                over the tree (scenestrip.js sceneMenuItems) and Copy / Move to project ▸ (0.next); dragged, they reorder,
+//                over the tree (scenestrip.js sceneMenuItems) and Copy / Move to project ▸ (0.90.0); dragged, they reorder,
 //                and dropped on a project at the side they go into it (Shift moves); + New scene.
 //   EXAMPLES     by audience and group (filemenu.js exampleGroups), each with what it shows: a copy goes into this
 //                project and is opened. An example is never edited, so opening one twice gives two.
@@ -75,7 +75,7 @@ export const fileName = name => `${String(name || 'project').replace(/[^\w.-]+/g
  *                      project opened here also puts the empty scene in if it does not compile (app.html openChosen)
  * @param item          () => bool: a library item is being edited
  * @param onRemoved     id => void: a project deleted (its pictures go too)
- * @param folder        workspace/folder.js createFolderPlace's, or null: Projects on this PC (0.next)
+ * @param folder        workspace/folder.js createFolderPlace's, or null: Projects on this PC (0.90.0)
  * @param say           a status line
  */
 export function installProjectView(host, { session, BUILDER, ops, picture = () => null, examples = null, importFile = () => { },
@@ -113,7 +113,7 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
             if (!blocked()) importFile()
         }),
         where)
-    /* PROJECTS ON THIS PC (0.next, workspace/folder.js): a folder chosen once, a project a file in it. Not offered where
+    /* PROJECTS ON THIS PC (0.90.0, workspace/folder.js): a folder chosen once, a project a file in it. Not offered where
        the browser has no showDirectoryPicker (Firefox, Safari). */
     const onPC = !!folder && folder.state !== 'unsupported'
     const fhead = el('div', 'shell-pv-h', 'Projects on this PC')
@@ -225,7 +225,7 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
             ;(onDisk ? flist : plist).appendChild(r)
         }
     }
-    /* A SCENE PUT INTO ANOTHER PROJECT (0.next; the user, 2026-12-21: "scenes van een project naar een ander project
+    /* A SCENE PUT INTO ANOTHER PROJECT (0.90.0; the user, 2026-12-21: "scenes van een project naar een ander project
        gekopieerd of verplaatst vanuit de Project viewer"): its card's ⋯, or the card dropped on a project here (Shift
        moves). What goes is the scene as its file would be (project.js serializeScene, read back): no library item's mark,
        only the pictures it uses, its view. The other project is written in the store, never opened, and this one is
@@ -249,7 +249,7 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
         return m && !m.here && e.dataTransfer.types.includes(MIME) ? { r, m } : null
     }
     const unmarkRows = () => { for (const r of side.querySelectorAll('.droptarget')) r.classList.remove('droptarget') }
-    // the browser's list and the folder's (0.next) alike
+    // the browser's list and the folder's (0.90.0) alike
     for (const list of [plist, flist]) {
         list.addEventListener('dragover', e => {
             unmarkRows()

@@ -56,7 +56,7 @@ const demo = () => {
     return d
 }
 
-/* PROJECTS ON THIS PC (0.next): the folder is a real FileSystemDirectoryHandle -- the origin's private file system, which
+/* PROJECTS ON THIS PC (0.90.0): the folder is a real FileSystemDirectoryHandle -- the origin's private file system, which
    headless Chromium has -- since the picker itself only a person can answer */
 const opfs = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('projects', { create: true })
 const FOLDER = createFolderPlace({ kv: indexedDbKv('check.folder'), picker: async () => opfs() })

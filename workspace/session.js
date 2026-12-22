@@ -139,7 +139,7 @@ export function createSession({ store, tabs, autosave, firstVisit, apply = async
             return store.remove(id)
         },
         /**
-         * A PROJECT MOVED between this browser and the folder on this PC (0.next; folder.js combineStores move): not one
+         * A PROJECT MOVED between this browser and the folder on this PC (0.90.0; folder.js combineStores move): not one
          * another tab has, which would go on saving it where it was. The one open here is saved first and goes on being
          * worked on where it is now -- its lock and the autosave's target the new id, nothing shown again. Returns the
          * new meta.
@@ -162,7 +162,7 @@ export function createSession({ store, tabs, autosave, firstVisit, apply = async
             } finally { autosave.hold(false) }
         },
         /**
-         * SCENES SENT TO ANOTHER PROJECT (0.next): `docs` added to project `id` (store.addScenes). Not the one open here
+         * SCENES SENT TO ANOTHER PROJECT (0.90.0): `docs` added to project `id` (store.addScenes). Not the one open here
          * (Duplicate is that), nor one another tab has: that tab holds the project in memory and would save it over
          * the scenes added. What this tab has is not saved first: nothing of it is read.
          */

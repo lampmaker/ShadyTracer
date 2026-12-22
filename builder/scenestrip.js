@@ -59,7 +59,7 @@ export function sceneCards(project, current) {
 /** A SCENE'S MENU, the card's ⋯ here and in the Project panel (workspace/projectview.js): Open · Duplicate · Export scene
  *  file… · Delete. Another scene's copy is made beside it and the scene being worked on stays; the last scene cannot go.
  *  `open` and `exportScene` are the caller's (key => void); `off`: everything that adds, opens or deletes greyed. */
-/* `projects` and `send` (0.next, the Project panel's only): the other projects kept, as session.list gives them, and
+/* `projects` and `send` (0.90.0, the Project panel's only): the other projects kept, as session.list gives them, and
    send(key, project, { move }) putting the scene into one. A project another tab has is offered greyed, saying why:
    that tab would save its own copy over the scene. Moving the last scene is refused as deleting it is. */
 export function sceneMenuItems({ BUILDER, ops, key, open, exportScene, off = false, projects = null, send = null }) {

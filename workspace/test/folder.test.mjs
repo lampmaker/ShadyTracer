@@ -1,6 +1,6 @@
 // node workspace/test/folder.test.mjs
 //
-// PROJECTS ON THIS PC (workspace/folder.js, 0.next), without a browser: a folder in memory standing in for the File System
+// PROJECTS ON THIS PC (workspace/folder.js, 0.90.0), without a browser: a folder in memory standing in for the File System
 // Access API's handle (the calls folder.js makes and no others). Each project a workspace file named for it, the
 // folder's other files left alone; the session kept beside the file and the scenes written into it; a file changed on
 // the disk never written over; rename, duplicate, delete, export; a library item kept out of the file; the browser's
