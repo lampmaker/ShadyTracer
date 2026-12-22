@@ -29,7 +29,7 @@
  *  half second), and a drag paused for a moment should not start a compile it will throw away. */
 export const IDLE_MS = 2000
 
-export function createBaker({ RT, builder, wanted = () => false, leave = () => { }, onShown = () => { }, now = () => performance.now() }) {
+export function createBaker({ RT, builder, wanted = () => false, leave = () => { }, onShown = () => { }, busy = () => false, now = () => performance.now() }) {
     let state = 'off', last = null
     let job = null                       // the bake under way
     let sig = null, quietSince = 0       // the edits as last seen, and since when they have not moved
@@ -39,7 +39,10 @@ export function createBaker({ RT, builder, wanted = () => false, leave = () => {
        the frames being made. It could happen before, with a frame slow enough that no value moved for IDLE_MS (read in
        code, not seen); since a timeline playing ANIMATED values is no edit (demo.js live), the edits stand still all
        through such a recording, and it would. */
-    const ready = () => builder.showing && !builder.applying && !RT.sceneBusy?.() && !RT.offscreenBusy?.() && RT.scene?.id === 'built'
+    /* ...NOR DURING ANYTHING ELSE THE HOST NAMES (`busy`): an optics trace (app.html: OPTICS.tracing), whose kernels and
+       bound buffers are the scene's it started with -- swapped mid-trace, its next batch would bind buffers the swap gave
+       back. A trace started right after an edit is when this bites: the edits stand still through it. */
+    const ready = () => builder.showing && !builder.applying && !RT.sceneBusy?.() && !RT.offscreenBusy?.() && !busy() && RT.scene?.id === 'built'
 
     const bake = async (at, editScene) => {
         state = 'compiling'

@@ -242,6 +242,11 @@
         among them, opens that window. The Live analysis already waited it out and let such a round go; the rays now do
         the same, and stop only on a failure with the scene as it was (<code>optics/page.js</code>,
         <code>showRays</code>).</li>
+      <li><strong>A run bound to another scene's kernels.</strong> A run compiles its kernels for the scene shown when it
+        starts, and the background bake swapped its build in while they compiled: the run then bound the new scene's
+        buffers to kernels made for the old, and the GPU refused the bind group ("Missing: sceneData"; an add-in that
+        edits the scene and runs at once, the user, 2026-12-22). The module now compiles again until its kernels are the
+        scene's shown, and the bake waits for a trace to end (<code>OPTICS.tracing()</code>, <code>builder/baker.js</code>).</li>
     </ul>
   </div>
 </section>
