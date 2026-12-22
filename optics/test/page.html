@@ -104,6 +104,7 @@ const O = {
         O.done = k
         return r
     },
+    prepare: () => { O.prepared = (O.prepared ?? 0) + 1 },
     trace: async () => { O.traces++; return { ...RESULTS } },
 }
 
@@ -149,7 +150,7 @@ installOpticsPage(pane, { RT, WG: null, BUILDER, tableIn, boxes, optics: O, view
     remove: id => { S.forget(id); delete el[id] },
 } })
 // the document and the model too: a check puts a light in, where the trace cannot take it (the Rays view's note)
-window.CHECK = { S, O, RT, pane, el, mixEl, VIEW, CHARTS, doc, Model, busy: false, compiled: () => compileFns.forEach(f => f({ done: 0, total: 1 })) }
+window.CHECK = { S, O, RT, BUILDER, pane, el, mixEl, VIEW, CHARTS, doc, Model, busy: false, compiled: () => compileFns.forEach(f => f({ done: 0, total: 1 })) }
 </script>
 </body>
 </html>

@@ -25,6 +25,8 @@
 //   the data: the map switched to the far field on a plane re-shapes the data table and redraws; a map
 //     whose choice that map cannot show says so
 //   colour mixing: not in the Analysis pane; a window of its own, filled when it is opened
+//   rays of before an edit (0.next): drawn faint and said in the drawer until a trace of the scene as it is; not after a
+//     bake, nor by a trace started while an apply runs; the kernels prepared while the scene is built
 //   the rays in the view's analysis drawer: their switch and settings; on, a scene with no light or a light the
 //     trace skips is said under their buttons, with why
 //
@@ -729,6 +731,34 @@ await p.evaluate(() => { CHECK.busy = true })
 rl = await raysLoop('', 'Unknown uniform')
 await p.evaluate(() => { CHECK.busy = false })
 ok('...one failing while a scene is being built: let go', rl.goOn && rl.living, JSON.stringify(rl))
+/* RAYS OF BEFORE AN EDIT (0.next): faint and said, until a trace of the scene as it is now has come in */
+{
+    const traced = () => p.evaluate(() => { CHECK.O.liveGet(); CHECK.O.liveOnResult({}) })
+    const look = async () => ({ dim: await p.evaluate(() => CHECK.O.pathStyle.brightness / CHECK.bright), note: await raysNote() })
+    await p.evaluate(() => { CHECK.BUILDER.revision = 1 })
+    await traced(); await p.waitForTimeout(300)
+    await p.evaluate(() => { CHECK.bright = CHECK.O.pathStyle.brightness })
+    let l = await look()
+    ok('rays of the scene as it is: at their own brightness, nothing said', l.dim === 1 && !/before the last edit/.test(l.note), JSON.stringify(l))
+    await p.evaluate(() => { CHECK.BUILDER.revision = 2; CHECK.BUILDER.applying = true }); await p.waitForTimeout(900)
+    l = await look()
+    ok('...an edit being built: the rays faint, and the drawer says what they wait for', l.dim === 0.25 && /^rays of before the last edit: waiting for the scene to be built/.test(l.note), JSON.stringify(l))
+    await traced(); await p.waitForTimeout(300)
+    l = await look()
+    ok('...a trace started while it is applied is of the scene before: still faint', l.dim === 0.25, JSON.stringify(l))
+    await p.evaluate(() => { CHECK.BUILDER.applying = false; CHECK.O.compiling = true }); await p.waitForTimeout(300)
+    ok('...the trace\'s own kernels compiling: said', /compiling the ray trace for the new scene/.test(await raysNote()), await raysNote())
+    await p.evaluate(() => { CHECK.O.compiling = false })
+    await traced(); await p.waitForTimeout(300)
+    l = await look()
+    ok('...traced again: at their brightness, and the note gone', l.dim === 1 && !/before the last edit/.test(l.note), JSON.stringify(l))
+    await p.evaluate(() => { CHECK.RT.scene = { ...CHECK.RT.scene, baked: {} }; CHECK.compiled() }); await p.waitForTimeout(900)
+    ok('...a bake shown is the same scene: not faint', (await look()).dim === 1)
+    await p.evaluate(() => { CHECK.RT.scene = { ...CHECK.RT.scene, baked: undefined }; CHECK.compiled() }); await p.waitForTimeout(900)
+    ok('...another build is not', (await look()).dim === 0.25)
+    await p.evaluate(() => { CHECK.busy = true; CHECK.O.prepared = 0; CHECK.O.liveGet(); CHECK.busy = false })
+    ok('...and while the scene is built the rays\' kernels are asked for', await p.evaluate(() => CHECK.O.prepared) === 1)
+}
 await raysLoop('get')
 rl = await raysLoop('', 'kernel refused')
 ok('...one failing with the scene as it was: the rays switched off, and the reason said', !rl.goOn && !rl.living && /^rays stopped: kernel refused/.test(rl.note),

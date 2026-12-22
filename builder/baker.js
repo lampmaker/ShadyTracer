@@ -41,7 +41,9 @@ export function createBaker({ RT, builder, wanted = () => false, leave = () => {
        through such a recording, and it would. */
     /* ...NOR DURING ANYTHING ELSE THE HOST NAMES (`busy`): an optics trace (app.html: OPTICS.tracing), whose kernels and
        bound buffers are the scene's it started with -- swapped mid-trace, its next batch would bind buffers the swap gave
-       back. A trace started right after an edit is when this bites: the edits stand still through it. */
+       back. A trace started right after an edit is when this bites: the edits stand still through it. The live rays'
+       traces count only while their kernels compile (0.next; optics/index.js O.tracing): traced every frame, they left
+       hardly a tick of this quiet, and the bake seldom came while they were shown (read in code). */
     const ready = () => builder.showing && !builder.applying && !RT.sceneBusy?.() && !RT.offscreenBusy?.() && !busy() && RT.scene?.id === 'built'
 
     const bake = async (at, editScene) => {

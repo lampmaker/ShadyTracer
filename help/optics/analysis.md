@@ -19,8 +19,9 @@ The run bar at the top:
 ## The rays in the picture
 
 Separately from the analysis, the view's **analysis drawer** (bottom right) has **RAYS**: a few thousand rays from
-the sources drawn over the picture and traced again every frame, so they follow every move. They are coloured by the
-flux they still carry, by step, or by their light's colour. A **path length** slider sweeps the light through the
+the sources drawn over the picture and traced again every frame, so they follow every move.
+After an edit that has to be compiled, the rays of before it stay for a moment, drawn **faint**, and RAYS says what they
+wait for. They are coloured by the flux they still carry, by step, or by their light's colour. A **path length** slider sweeps the light through the
 system as a front. They are for seeing what the optics do. Nothing they trace reaches a chart.
 
 ## Intensity: what feeds the far field
