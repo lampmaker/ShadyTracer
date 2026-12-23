@@ -85,6 +85,12 @@ optics parts. Each has a rendered picture. Rest the pointer on one to see it ren
 - **Keep your own**: select something in the tree and keep it as a library item, with a name, tags and a tooltip.
   You can rename, edit, duplicate, export and import your items.
 - **Search** by name, category or help text, and filter by kind.
+- **Keep them on your PC** (Chrome and Edge): under the filters, *New items in* **this PC** makes each item you keep,
+  duplicate or import a `.json` file, in the subfolder `library` of the folder [Projects on this PC](#projects-on-this-pc)
+  uses. If you have not chosen one yet, it asks for it. **Move … from the browser** takes the items you already have
+  across, and an item's own button moves it either way. A library file you put in that subfolder yourself is listed too.
+  After the browser restarts, click **Allow** to see them again. If the file of an item you are editing was changed by
+  something else meanwhile, saving keeps yours beside it as a copy.
 
 ## Export for 3D printing
 

@@ -3,9 +3,13 @@
 // thumbs.js their pictures).
 //
 //   installLibraryPanel(el, { library, insert(asset, name), selection() -> { asset, name } | null, say,
-//                             thumbs, live(item, tileElement) -> stop(), edit(item) })
+//                             thumbs, live(item, tileElement) -> stop(), edit(item), folder })
 //   .note(text)  a line saying what the pictures wait on ('' hides it)
 //   drag(item | null)  told as an item is dragged out of the panel and when the drag ends (the host drops it)
+//   folder  workspace/folder.js createFolderPlace's, or null: one's own items as files on this PC (0.next, library/
+//           folder.js). A line says where new ones go, this browser or this PC (chosen there the first time, allowed
+//           again after a browser's restart), and takes what is in the browser across; an item's own button moves it
+//   .visible(true | false)  the panel shown: the folder's files are looked at again then, and when the page gets the focus
 //   edit(item)  open one of the user's items to edit (the host's: library/edit.js); a built-in one is
 //               duplicated first, so what reaches it is always the user's own
 //
@@ -43,12 +47,12 @@ const TAGS_FOLD = 10, TAGS_SHOWN = 8
 const LIVE_AFTER_MS = 300                 // a pointer resting this long on a tile makes it live
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
 
-export function installLibraryPanel(host, { library, insert, selection = () => null, say = () => { }, thumbs = null, live = null, drag = null, edit = null }) {
+export function installLibraryPanel(host, { library, insert, selection = () => null, say = () => { }, thumbs = null, live = null, drag = null, edit = null, folder = null }) {
     const root = el('div', 'shell-lib')
     host.appendChild(root)
     const F = { q: '', kind: '', source: '', tags: new Set() }
-    /* THE VIEW: grid or list, the tiles' size, the tag row unfolded -- remembered per browser, a convenience only */
-    const V = { mode: 'grid', size: 112, tagsOpen: false }
+    /* THE VIEW: grid or list, the tiles' size, the tag row unfolded, and where new items go -- remembered per browser */
+    const V = { mode: 'grid', size: 112, tagsOpen: false, keepIn: 'browser' }
     try { Object.assign(V, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}) } catch { }
     const keepView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(V)) } catch { } }
     let items = [], shown = []
@@ -63,8 +67,9 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
     bar.append(q, keep, exp, imp)
     const form = el('div', 'shell-lib-form'); form.hidden = true
     const chips = el('div', 'shell-lib-chips')
+    const placeRow = el('div', 'shell-lib-place')
     const list = el('div', 'shell-lib-list')
-    root.append(bar, form, chips, list)
+    root.append(bar, form, chips, placeRow, list)
 
     const chipRow = (defs, key) => {
         const row = el('div', 'shell-lib-chiprow')
@@ -170,6 +175,45 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
     }
     thumbs?.on(() => { for (const t of tiles.values()) { const url = thumbs.url(t.item); if (url) showPic(t, url) } })
 
+    /* WHERE ONE'S OWN ITEMS ARE KEPT (0.next): not offered where the browser has no folder to give (Firefox, Safari) */
+    const onPC = !!folder && folder.state !== 'unsupported'
+    library.keepIn = onPC ? V.keepIn : 'browser'
+    placeRow.hidden = !onPC
+    const waits = () => folder.state === 'prompt' || folder.state === 'denied'
+    const guard = fn => async () => { try { await fn() } catch (e) { if (e?.name !== 'AbortError') say(`library: ${e.message}`) } drawPlace() }   // AbortError: the picker closed
+    const setKeepIn = where => { V.keepIn = library.keepIn = where; keepView() }
+    /* the folder to use: chosen the first time, allowed again when the browser wants a click for it. Whether there is one. */
+    const openFolder = async () => {
+        if (folder.state === 'none') await folder.choose()
+        else if (waits()) await folder.allow()
+        if (folder.state === 'granted') return true
+        say(`library: the browser did not give leave to use '${folder.name}'`)
+        return false
+    }
+    const placeButton = (text, title, run, on = null) => {
+        const b = el('button', `shell-lib-chip${on ? ' on' : ''}`, text); b.type = 'button'; b.title = title; b.onclick = guard(run)
+        return b
+    }
+    const drawPlace = () => {
+        if (!onPC) return
+        const pc = library.keepIn === 'folder', ready = folder.state === 'granted'
+        placeRow.replaceChildren(el('span', 'shell-lib-placel', 'New items in'),
+            placeButton('this browser', 'What you keep, duplicate or import goes into this browser\'s storage', () => setKeepIn('browser'), !pc),
+            placeButton('this PC', ready ? `What you keep, duplicate or import becomes a file in '${folder.name}/library'`
+                : folder.state === 'none' ? 'A file each, in the subfolder library of a folder you choose: the one Projects on this PC uses too'
+                    : `A file each, in '${folder.name}/library': the browser asks again first`,
+                async () => { if (await openFolder()) setKeepIn('folder') }, pc))
+        if (waits()) placeRow.append(el('span', 'shell-lib-placel', `'${folder.name}' waits for a click:`),
+            placeButton('Allow', `Your items in '${folder.name}/library' are listed once the browser lets this page use the folder`, openFolder))
+        const here = items.filter(i => i.where === 'browser')
+        if (pc && ready && here.length) placeRow.append(placeButton(`Move ${here.length} from the browser`,
+            `Your ${here.length === 1 ? 'item' : `${here.length} items`} in this browser to files in '${folder.name}/library'`, async () => {
+                let n = 0
+                try { for (const it of here) { await library.move(it.id, 'folder'); n++ } }
+                finally { if (n) say(`moved ${n} item${n === 1 ? '' : 's'} to ${folder.name}/library`) }
+            }))
+    }
+
     /* THE ITEMS, by category, as tiles or rows; an empty result says what would find something */
     const draw = () => {
         for (const b of kindRow.querySelectorAll('.shell-lib-chip'))
@@ -179,6 +223,7 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
         size.value = V.size
         list.style.setProperty('--tile', `${V.size}px`)
         list.classList.toggle('grid', V.mode === 'grid')
+        drawPlace()
         const base = library.search(items, F.q, { kind: F.kind || null, source: F.source || null })
         drawTags(base)
         shown = F.tags.size ? library.search(base, '', { tags: [...F.tags] }) : base
@@ -209,7 +254,14 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
         acts.appendChild(iconButton('duplicate', 'Duplicate: a copy of your own', e => { e.stopPropagation(); duplicate(it) }))
         if (it.source === 'mine') {
             acts.appendChild(iconButton('tune', 'Rename', e => { e.stopPropagation(); rename(it, holder, nameEl) }))
-            acts.appendChild(iconButton('clear', 'Remove from the library', async e => {
+            const disk = it.where === 'folder'
+            if (onPC && (disk || folder.state === 'granted')) acts.appendChild(iconButton(disk ? 'back' : 'save',
+                disk ? 'Move to this browser: its file is deleted from the folder' : `Move to this PC: a file in '${folder.name}/library'`, async e => {
+                    e.stopPropagation()
+                    try { await library.move(it.id, disk ? 'browser' : 'folder'); say(disk ? `moved ${it.name} into this browser` : `moved ${it.name} to ${folder.name}/library`) }
+                    catch (err) { say(`library: ${err.message}`) }
+                }))
+            acts.appendChild(iconButton('clear', disk ? 'Remove from the library: its file is deleted from the disk' : 'Remove from the library', async e => {
                 e.stopPropagation()
                 try { await library.remove(it.id); say(`removed ${it.name} from the library`) } catch (err) { say(`library: ${err.message}`) }
             }))
@@ -218,6 +270,7 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
     }
     /* the tooltip: its help, and its tags -- they are not shown anywhere else on the item */
     const tipOf = it => [it.help || it.name, (it.tags || []).length ? it.tags.map(t => `#${t}`).join(' ') : ''].filter(Boolean).join('\n')
+    const mark = it => el('span', 'shell-lib-mine', it.where === 'folder' ? 'this PC' : 'mine')
     const row = it => {
         const r = el('div', 'shell-lib-item')
         r.title = tipOf(it)
@@ -225,7 +278,7 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
         const ic = el('span', 'shell-lib-icon'); ic.appendChild(icon(KIND_ICON[it.kind] ?? 'box', 14))
         const name = el('span', 'shell-lib-name', it.name)
         r.append(ic, name)
-        if (it.source === 'mine') r.appendChild(el('span', 'shell-lib-mine', 'mine'))
+        if (it.source === 'mine') r.appendChild(mark(it))
         r.appendChild(actions(it, name, r))
         r.ondblclick = () => put(it)
         draggable(r, it)
@@ -241,7 +294,7 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
         const kind = el('span', 'shell-lib-kind'); kind.appendChild(icon(KIND_ICON[it.kind] ?? 'box', 12))
         const name = el('div', 'shell-lib-name', it.name)
         t.append(pic, kind, name)
-        if (it.source === 'mine') t.appendChild(el('span', 'shell-lib-mine', 'mine'))
+        if (it.source === 'mine') t.appendChild(mark(it))
         t.appendChild(actions(it, name, t))
         t.ondblclick = () => put(it)
         draggable(t, it)
@@ -316,8 +369,10 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
         const close = () => { form.hidden = true; form.innerHTML = '' }
         const save = async () => {
             try {
+                // kept on this PC, and the browser wants a click for the folder: this is one
+                if (onPC && library.keepIn === 'folder' && waits()) await openFolder()
                 const it = await library.add({ name: n.value, category: c.value, tags: tg.value, asset: sel.asset })
-                close(); say(`kept ${it.name} in the library`)
+                close(); say(`kept ${it.name} in the library${it.where === 'folder' ? `, on this PC (${folder.name}/library)` : library.keepIn === 'folder' ? ', in this browser' : ''}`)
                 F.q = ''; q.value = ''
                 // its picture now, while what it is is fresh -- not when it is next scrolled to
                 thumbs?.want(it)
@@ -347,6 +402,12 @@ export function installLibraryPanel(host, { library, insert, selection = () => n
     }
 
     refresh()
+    /* THE FOLDER'S FILES MAY HAVE BEEN CHANGED by something else: looked at when the panel is shown and when the page is
+       come back to -- not while a name is being typed, which redrawing the list would throw away */
+    let showing = true
+    const look = () => { if (onPC && showing && !list.querySelector('.shell-lib-rename')) library.look() }
+    globalThis.addEventListener?.('focus', look)
+    const visible = v => { showing = !!v; look() }
     const note = text => { noteEl.textContent = text || ''; noteEl.hidden = !text }
-    return { refresh, focus: () => q.focus(), get items() { return items }, setView, note }
+    return { refresh, focus: () => q.focus(), get items() { return items }, setView, note, visible }
 }

@@ -5,7 +5,8 @@
 // ＋ refusing with nothing selected and keeping the selection as one's own; renaming and removing it;
 // export as a download and import through the file chooser; the tag row narrowing, folding and unfolding;
 // ⧉ duplicating into one's own with the name open for renaming; ✎ handing the host one's own item -- a
-// built-in one through a copy. The application's page stops at WebGPU, so
+// built-in one through a copy; one's own items as files on this PC (0.next): the folder chosen, what is in the browser
+// moved there, a new one a file, one put there by hand listed, moved back, the folder allowed again. The application's page stops at WebGPU, so
 // this is what runs the panel.
 //
 // OPTIONAL, AND LOUD ABOUT IT, as lib/shell/test/example.check.mjs is: it needs Playwright's Chromium.
@@ -190,6 +191,56 @@ await p.waitForTimeout(200)
 T = await p.evaluate(() => CHECK.T)
 ok('✎ on a built-in one hands over a new copy of one\'s own, and says so', T.edited.at(-1)?.name === 'copper copy' && T.edited.at(-1)?.source === 'mine'
     && T.edited.at(-1)?.id.startsWith('mine:') && /copy of your own/.test(T.said.at(-1) ?? ''), JSON.stringify(T.edited.at(-1)) + ' ' + T.said.at(-1))
+
+// ON THIS PC (0.next): the folder chosen from the line under the filters, what is in the browser taken across, new ones there
+{
+    const disk = () => p.evaluate(async () => {
+        const out = {}
+        let d
+        try { d = await (await CHECK.opfs()).getDirectoryHandle('library') } catch { return out }
+        for await (const h of d.values()) out[h.name] = await (await h.getFile()).text()
+        return out
+    })
+    const place = () => p.textContent('.shell-lib-place')
+    const press = async t => { await p.click(`.shell-lib-place button:has-text("${t}")`); await p.waitForTimeout(300) }
+    const said = () => p.evaluate(() => CHECK.T.said.at(-1))
+    const mineOf = where => p.evaluate(w => CHECK.panel.items.filter(i => i.where === w).map(i => i.name).sort(), where)
+    ok('new items go into this browser until told otherwise', await p.$eval('.shell-lib-place .on', b => b.textContent) === 'this browser' && !/Move/.test(await place()), await place())
+    const before = await mineOf('browser')
+    await press('this PC')
+    ok('"this PC" chooses the folder, and offers to take what is in the browser across', await p.evaluate(() => CHECK.FOLDER.state) === 'granted'
+        && await p.$eval('.shell-lib-place .on', b => b.textContent) === 'this PC' && (await place()).includes(`Move ${before.length} from the browser`), await place())
+    await press('Move ')
+    let d = await disk()
+    ok('...each a file named for it, none left in the browser', Object.keys(d).sort().join('|') === before.map(n => `${n}.json`).join('|')
+        && (await mineOf('browser')).length === 0 && (await mineOf('folder')).join('|') === before.join('|') && !/Move/.test(await place()), JSON.stringify([Object.keys(d), before]))
+    await p.click('.shell-lib-bar button[title^="Keep"]')
+    await p.fill('.shell-lib-form input', 'disk ball'); await p.press('.shell-lib-form input', 'Enter'); await p.waitForTimeout(300)
+    d = await disk()
+    ok('＋ keeps one as a file, and says where', JSON.parse(d['disk ball.json'] ?? '{}').items?.[0]?.name === 'disk ball' && /on this PC \(mine\/library\)/.test(await said()), await said())
+    ok('...marked as this PC\'s', await p.textContent('.shell-lib-item:has-text("disk ball") .shell-lib-mine') === 'this PC')
+    // a file put there by something else, seen when the page is come back to
+    await p.evaluate(async () => {
+        const dir = await (await CHECK.opfs()).getDirectoryHandle('library')
+        const t = await (await (await dir.getFileHandle('disk ball.json')).getFile()).text()
+        const w = await (await dir.getFileHandle('by hand.json', { create: true })).createWritable()
+        await w.write(t.replace('"disk ball"', '"by hand"').replace(/"id": "mine:[^"]*"/, '"id": "x"')); await w.close()
+        window.dispatchEvent(new Event('focus'))
+    })
+    await p.waitForTimeout(300)
+    ok('a file put there by hand is listed once the page is come back to', (await names()).includes('by hand'))
+    await p.hover('.shell-lib-item:has-text("by hand")'); await p.click('.shell-lib-item:has-text("by hand") button[title^="Remove"]'); await p.waitForTimeout(300)
+    ok('removed: its file deleted', !('by hand.json' in await disk()))
+    await p.hover('.shell-lib-item:has-text("disk ball")'); await p.click('.shell-lib-item:has-text("disk ball") button[title^="Move to this browser"]'); await p.waitForTimeout(300)
+    ok('moved back to the browser: its file gone', !('disk ball.json' in await disk()) && (await mineOf('browser')).join() === 'disk ball')
+    // the browser started again: its leave to be asked
+    const n0 = (await mineOf('folder')).length
+    await p.evaluate(async () => { CHECK.T.leave = 'prompt'; await CHECK.FOLDER.refresh() }); await p.waitForTimeout(300)
+    ok('the browser wants a click again: said, its items not listed', /'mine' waits for a click/.test(await place()) && (await mineOf('folder')).length === 0, await place())
+    await press('Allow')
+    ok('...Allow brings them back', (await mineOf('folder')).length === n0 && n0 > 0 && !/waits/.test(await place()))
+    if (process.argv[2]) await p.screenshot({ path: process.argv[2], clip: { x: 0, y: 0, width: 340, height: 600 } })
+}
 
 if (errs.length) failed++
 console.log(errs.join('\n') || 'no page errors'); await b.close(); server.close()

@@ -288,6 +288,9 @@ a.shell-menu { text-decoration: none; cursor: pointer; }
 .shell-lib-tag { font-size: 11px; padding: 0 7px; border-style: dashed; }
 .shell-lib-tag.on { border-style: solid; }
 .shell-lib-tag.more { border-color: transparent; color: var(--sh-faint); }
+.shell-lib-place { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 8px 4px; flex: none; }
+.shell-lib-place[hidden] { display: none; }
+.shell-lib-placel { font-size: 11px; color: var(--sh-muted); }
 .shell-lib-list { flex: 1; min-height: 0; overflow: auto; padding: 0 0 8px; }
 .shell-lib-cat { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sh-muted); padding: 10px 10px 3px; }
 .shell-lib-item { display: flex; align-items: center; gap: 8px; padding: 2px 6px 2px 12px; min-height: 28px; cursor: default; }
@@ -316,7 +319,7 @@ a.shell-menu { text-decoration: none; cursor: pointer; }
 .shell-lib-kind { position: absolute; left: 5px; top: 5px; color: var(--sh-muted); background: rgba(15, 18, 20, 0.6); border-radius: 3px; padding: 2px; display: grid; }
 .shell-lib-tile .shell-lib-mine { position: absolute; right: 5px; top: 5px; background: rgba(15, 18, 20, 0.6); }
 .shell-lib-tile .shell-lib-acts { position: absolute; right: 4px; top: 4px; background: rgba(18, 21, 24, 0.75); border-radius: 5px;
-                                  /* five on one's own item: a second row on a small tile rather than past its edge */
+                                  /* six on one's own item: a second row on a small tile rather than past its edge */
                                   flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 8px); }
 .shell-lib-tile:hover .shell-lib-mine { display: none; }
 .shell-lib-tile .shell-lib-rename { font-size: 12px; }

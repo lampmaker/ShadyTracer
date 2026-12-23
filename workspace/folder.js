@@ -10,7 +10,8 @@
 // ONE PROJECT, ONE FILE: `<name>.json` in the folder, the WORKSPACE FORMAT File › Export ▸ Project file writes (its
 // scenes, each with its view, the scene worked on, the renderer's settings), so a file here is a file like any other.
 // The folder's own .json files that are not a workspace or a project (a scene file, anything else) are left alone and
-// not listed. Subfolders are not looked into.
+// not listed. Subfolders are not looked into:
+// `library/` is the user's library items (library/folder.js, 0.next).
 //
 // WHAT IS NOT IN THE FILE is kept beside it in the browser (`kv`, a small store of the page's own):
 //   - an id per file, so a tab's lock (tabs.js) and the autosave's target survive a rename;
@@ -250,8 +251,13 @@ export function createFolderStore({ dir, kv, now = () => Date.now() }) {
             const e = await find(id)
             const to = `${await freeName(name, stem(e.name))}.json`
             if (to === e.name) return metaOf(e)
-            const f = await write(to, await e.file.text())
-            await dir.removeEntry(e.name)
+            const text = await e.file.text()
+            /* ONLY THE CASE DIFFERS ("lamp" to "Lamp"): on Windows and macOS the new name is the old file, and removing the
+               old one would delete the project just written -- so by way of a third name */
+            const by = to.toLowerCase() === e.name.toLowerCase() ? `${await freeName(`${name} (renaming)`)}.json` : null
+            if (by) { await write(by, text); await dir.removeEntry(e.name) }
+            const f = await write(to, text)
+            await dir.removeEntry(by ?? e.name)
             await kv.del(K(e.name))
             const c = await wrote(to, f, e.c)
             return metaOf({ name: to, file: f, c })
@@ -297,6 +303,8 @@ export function createFolderStore({ dir, kv, now = () => Date.now() }) {
  *   F.state              'unsupported' | 'none' (no folder chosen) | 'prompt' (a click must allow it) | 'granted' | 'denied'
  *   F.name               the folder's name
  *   F.store              createFolderStore over it while 'granted', else null
+ *   F.dir                the folder's handle while 'granted', else null (library/folder.js keeps items in it)
+ *   F.on(fn)             told when the state or the folder is another; returns the way to stop
  *   await F.choose()     the picker (a click's): another folder, what was kept beside the old one's files forgotten
  *   await F.allow()      the browser's question (a click's): 'granted' or not
  *   await F.forget()     no folder: the files stay on the disk
@@ -304,7 +312,16 @@ export function createFolderStore({ dir, kv, now = () => Date.now() }) {
 export function createFolderPlace({ kv, picker = globalThis.showDirectoryPicker, now = () => Date.now() }) {
     let handle = null, state = typeof picker === 'function' ? 'none' : 'unsupported', store = null
     const MODE = { mode: 'readwrite' }
+    const listeners = new Set()
+    let told = null                         // the handle the listeners were last told of
     const settle = async (ask = false) => {
+        const was = [state, told]
+        await check(ask)
+        told = handle
+        if (was[0] !== state || was[1] !== told) for (const f of listeners) { try { f(state) } catch (e) { console.error('[folder]', e) } }
+        return state
+    }
+    const check = async ask => {
         if (!handle) { state = typeof picker === 'function' ? 'none' : 'unsupported'; store = null; return state }
         let s = 'prompt'
         try { s = ask ? await handle.requestPermission(MODE) : await handle.queryPermission(MODE) } catch (e) { console.warn('[folder] permission:', e?.message) }
@@ -317,6 +334,8 @@ export function createFolderPlace({ kv, picker = globalThis.showDirectoryPicker,
         get state() { return state },
         get name() { return handle?.name ?? null },
         get store() { return store },
+        get dir() { return store ? handle : null },
+        on(fn) { listeners.add(fn); return () => listeners.delete(fn) },
         async load() {
             try { handle = await kv.get('handle') } catch { handle = null }
             /* a browser without the picker may still find a handle another one kept: it cannot use it */
