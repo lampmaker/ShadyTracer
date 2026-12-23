@@ -56,7 +56,7 @@ one surface, because the test bench reaches for engine-level state (`budgetOverr
 | `set(values, reset = true)` | set any UI-backed uniform by name — the renderer's own or the scene's. **Returns the keys it did not recognise** rather than swallowing them |
 | `get()` | every UI-backed uniform in one bag, so a harness can put back exactly what it found |
 | `update(reset = true)` | rebuild the uniform bag from the camera and the states |
-| `quality.js` | the Quality presets (`QUALITY_PRESETS`, `presetOf`, `presetValues` for `set`; `QUALITY_GROUPS`, their buttons' order; `describe`, the Quality box's line), the developer settings (`devKeys`, `devChanged`, `devDefaults`: every `gui.dev` in the schema), and `effective(values)` -- the settings **as traced**: the measuring views in full, Draft's light sample, Sketch without light, Optics with the lights' rays alone (its flat light's level is `derive`'s, `opticsFlat`), lamps only's black environment. `buildUniforms` puts it in the bag, so every path to the kernels agrees; the states keep what was set. Pure; `test/quality.test.mjs` |
+| `quality.js` | the Quality presets (`QUALITY_PRESETS`, `presetOf`, `presetValues` for `set`; `QUALITY_GROUPS`, their buttons' order; `describe`, the Quality box's line), the developer settings (`devKeys`, `devChanged`, `devDefaults`: every `gui.dev` in the schema), and `effective(values)` -- the settings **as traced**: the measuring views in full, Draft's light sample, Sketch and the Viewport without light, Optics with the lights' rays alone (its flat light's level is `derive`'s, `opticsFlat`), lamps only's black environment. `buildUniforms` puts it in the bag, so every path to the kernels agrees; the states keep what was set. Pure; `test/quality.test.mjs` |
 
 ### Size
 
@@ -738,6 +738,26 @@ the engine gives a scene for it:
   the emission where they land, so an image texture's glow needs nothing of its own from them. Checked on Dawn over lavapipe
   (`builder/test/images.gpu.mjs`): a floor under a glowing 8 x 8 checker reads its mean's light within its error bar,
   light sampling on and off.
+
+### The Viewport: one fixed ray a pixel (0.next; `core/viewport.js`)
+
+**For building a scene, without noise** (`renderMode` 4, the first Quality preset; the user, 2026-12-23). It is not a path
+tracer and shares nothing with the wavefront but the scene, the camera and the picture it writes into. A sample is four
+passes: **cones** (one a tile of 8 x 8 pixels, marched on the distance alone until something is nearer than the tile is
+wide: every ray of the tile starts there), **march** (one ray a pixel, the distance-only prelude), **surface** (the full
+scene once a pixel that hit: its normal, colour and glow) and **shade** (no scene: Sketch's headlight, top and fill light
+scaled to `sketchE`, corners darkened from the depths around, lines from depth and normal).
+
+- **Nothing is random.** Sample 0 goes through the pixel's centre, the next 15 through fixed places in it, for the edges;
+  after `VIEW_SAMPLES` (16) the live loop traces no more and draws only the display. The same view gives the same bits
+  (`test/viewport.gpu.mjs`).
+- **Left out, on purpose:** shadows, reflection and refraction, the environment behind the scene, dust, ray warps, the
+  lens. Corner darkening is from the picture and not from the distance field: the field between culling boxes is a bound,
+  not a distance, and reading it as openness would draw dark halos at the boxes.
+- **Its three kernels are built only while asked for** (`R.kernelOptionsOf` `viewport`: it is the mode, or the one a move
+  traces in). While they compile the mode is drawn as Sketch with everything diffuse.
+- **A long march is cut in bands of rows**, a submission each, from the time the last frame took (`viewportBands`).
+- **What it costs is not measured yet**: Tests > viewport-cost (`bench/viewport.js`).
 
 ### Draft, Sketch and Optics: stopping at the first real scatter
 

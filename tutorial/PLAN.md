@@ -356,7 +356,7 @@ the CI's list read from CLAUDE.md. *Read:* rtiow, pbr.
 28. **Feeling fast** (draft): the governor frame by frame, today's ±3% rule (`render-loop.js`, mirrored in
     `kit/feel.js` and held to the real loop) against the one its comment says it replaced, hunting and tracing frames
     of no sample; a drag frame by frame through the real `interaction.js` and `quality.js` effective(), held or only
-    poked; a heavy sample in slices and a heavy frame in submissions (R.trace's rules, their constants copied); six
+    poked, as Draft, Sketch or the Viewport (one fixed ray a pixel, no paths: `core/viewport.js`); a heavy sample in slices and a heavy frame in submissions (R.trace's rules, their constants copied); six
     samples offscreen one in flight or two (`samples.js` runSamples' order). -> render-loop.js (the governor),
     interaction.js, quality.js effective, raytrace_main.js (the slicing), samples.js. Measured: the held loop (1.4-6.8
     s against 0.2), the pipelining (13-25%), the hang. Not measured and said so: the governor, fast-while-moving,

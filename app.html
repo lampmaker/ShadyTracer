@@ -84,6 +84,7 @@
         import { stepCacheTest } from './bench/stepcache.js'
         import { bakeTest } from './bench/bake.js'
         import { buildsTest } from './bench/builds.js'
+        import { viewportTest } from './bench/viewport.js'
         import { animatedTest } from './bench/animated.js'
         import { boxCostTest } from './bench/boxcost.js'
         import { dichroicsTest } from './bench/dichroics.js'
@@ -267,7 +268,7 @@
         /* ...IN BOXES, as the Analysis pane's sections are (the user, 2026-10-04): the renderer's folders are its boxes
            (lib/pathtracer/settingsui.js RENDERER_BOXES) */
         const rendererEl = SHELL.panel({ id: 'renderer', title: 'Render settings', module: 'renderer',
-            help: 'How hard the renderer works: Quality (Preview: Sketch, Draft · Accurate: Standard, High · Optics), the light sources and how each is traced, bounces and noise, render size; the developer settings behind their switch.' });
+            help: 'How hard the renderer works: Quality (Preview: Viewport, Sketch, Draft · Accurate: Standard, High · Optics), the light sources and how each is traced, bounces and noise, render size; the developer settings behind their switch.' });
         const rendererTable = tableIn(rendererEl, { boxes: true });
         const testsTable = tableIn(SHELL.panel({ id: 'tests', title: 'Tests', module: 'renderer',
             help: 'The measurement bench: one row per test with a known answer, and a report to copy.' }));
@@ -723,6 +724,21 @@
                     const t = await prepareBuilds();
                     const missing = rows.filter(n => !t.cases[n - 1]);
                     if (missing.length) throw new Error(`BENCH.builds.run: no row ${missing.join(', ')} (rows 1-${t.cases.length})`);
+                    return window.RTTESTS.run(rows.length ? { ...t, cases: rows.map(n => t.cases[n - 1]) } : t);
+                },
+            };
+            /* WHAT THE VIEWPORT COSTS (bench/viewport.js): four bench scenes as data and baked, in Viewport, Sketch and Draft --
+               a button of its own, and BENCH.viewport.view(n) / .run(...rows) */
+            let viewport = null;
+            const prepareViewport = () => viewport ??= viewportTest(async url => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.text() })
+                .catch(e => { viewport = null; throw e; });
+            window.RTTESTS?.addTest?.({ id: 'viewport-cost', title: 'What the Viewport costs (beside Sketch and Draft; as data and baked)', prepare: prepareViewport });
+            window.BENCH.viewport = {
+                view: async n => window.RTTESTS.view(await prepareViewport(), n),
+                run: async (...rows) => {
+                    const t = await prepareViewport();
+                    const missing = rows.filter(n => !t.cases[n - 1]);
+                    if (missing.length) throw new Error(`BENCH.viewport.run: no row ${missing.join(', ')} (rows 1-${t.cases.length})`);
                     return window.RTTESTS.run(rows.length ? { ...t, cases: rows.map(n => t.cases[n - 1]) } : t);
                 },
             };
@@ -1623,9 +1639,9 @@
             /* FAST WHILE MOVING (0.59.0; quality.js effective, the view's ⚡ and its Quality menu): a full picture traced as
                Draft or Sketch while the camera, a drag or a live value moves */
             C({ id: 'render.moveFast', label: 'Render: fast while moving on / off',
-                help: 'While the camera or an object moves, a full picture is traced as Draft or Sketch, and comes back when it stops',
+                help: 'While the camera or an object moves, a full picture is traced as Draft, Sketch or Viewport, and comes back when it stops',
                 run: () => RT.set({ moveFast: ((RT.get().moveFast ?? 1) | 0) ? 0 : 1 }) });
-            for (const [m, name, help] of [[1, 'Draft', 'the light and the shadows kept'], [2, 'Sketch', 'a flat light, the lightest']])
+            for (const [m, name, help] of [[1, 'Draft', 'the light and the shadows kept'], [2, 'Sketch', 'a flat light, lighter'], [4, 'Viewport', 'one ray a pixel, no noise']])
                 C({ id: `render.moveMode.${name.toLowerCase()}`, label: `Render: fast while moving, as ${name}`,
                     help: `A move traces as ${name}: ${help}`, run: () => RT.set({ moveFast: 1, moveMode: m }) });
             C({ id: 'render.lampsOnly', label: 'Render: lamps only (no sun, sky or studio light) on / off',

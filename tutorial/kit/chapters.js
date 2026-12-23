@@ -94,7 +94,7 @@ export const CHAPTERS = [
     C('speed', 'compiles', 'Faster compiles', 'Getting a scene\'s programs ready sooner.', 'draft',
         [`${K}compileprogress.js`, `${K}genrays.js`, 'lib/tinywebgpu/src/tinywebgpu.js', 'tutorial/kit/compiles.js']),
     C('speed', 'feel', 'Feeling fast', 'Keeping the program quick to answer while it renders.', 'draft',
-        [`${P}quality.js`, `${P}interaction.js`, `${P}samples.js`, 'lib/render-loop.js', 'lib/render-cost.js', `${P}runwatch.js`, 'tutorial/kit/feel.js']),
+        [`${P}quality.js`, `${P}core/viewport.js`, `${P}interaction.js`, `${P}samples.js`, 'lib/render-loop.js', 'lib/render-cost.js', `${P}runwatch.js`, 'tutorial/kit/feel.js']),
 
     C('right', 'checking', 'Noise, bias and checking', 'How to tell a renderer is right: answers known in advance, and tests.', 'draft',
         ['docs/TESTING.md', `${K}measure.js`, `${P}tests.js`, `${K}check-shaders.mjs`, 'tutorial/kit/checking.js']),

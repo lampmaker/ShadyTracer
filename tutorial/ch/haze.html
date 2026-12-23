@@ -218,7 +218,7 @@
          data-why="TAG_FNEE marks a shadow ray to a light's face, TAG_CONN a photon's connection to the camera (chapter 18), TAG_EMIT one to a glowing object. A shadow ray to the sky has no end point, so its length is set past anything in the scene: twice envRadius, the scene's radius (400 m unless set), plus the point's own distance from the middle. One to a face or the camera stops at its target. hazeTr is the transmittance along it. offsetTol is the hair a shadow ray stops short of what it aims at." data-hash="40f0a7bc"></pre>
     <p>Where the dust is off, and why:</p>
     <pre data-src="lib/pathtracer/core/haze.js" data-sym="// WHERE IT IS OFF." data-to="a chain of its own and does not see the haze yet: its run bar says so."
-         data-why="Sketch, Draft and the Optics view are the Quality presets (chapter 28). The illuminance view shows lux on surfaces instead of a picture." data-hash="635535c8"></pre>
+         data-why="Sketch, Draft, the Optics view and the Viewport are Quality presets (chapter 28). The illuminance view shows lux on surfaces instead of a picture." data-hash="017c4c15"></pre>
   </div>
 </section>
 
@@ -251,7 +251,7 @@
     <div data-claim="code">
       <p><strong>Only air.</strong> A ray in glass or water inside the box never meets a particle (its medium's index is
         not 1): the user asked for dust that "does not add scattering in transparent materials" (haze.js's header). In
-        Sketch and the Optics view the dust is off; in Draft a path ends at its first point in the dust, so only light
+        Sketch, the Optics view and the Viewport the dust is off; in Draft a path ends at its first point in the dust, so only light
         scattered once is seen (<code>mediumVertex</code>). A material can scatter inside itself, milky glass (version
         0.82.0), and that is the same free flight and the same phase function, but no vertex: inside a solid every shadow
         ray is stopped by its own wall, so a collision there only turns the ray, and the march does it and marches on
