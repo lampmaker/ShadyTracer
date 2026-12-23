@@ -13,6 +13,8 @@
 <script type="module">
 import * as Model from '../../builder/model.js'
 import { createLibrary, memoryBackend } from '../store.js'
+import { folderItems } from '../folder.js'
+import { createFolderPlace, memoryKv } from '../../workspace/folder.js'
 import { installLibraryPanel } from '../panel.js'
 import { ITEM_FILES, itemUrl } from '../items/index.js'
 import { createThumbs, memoryThumbs } from '../thumbs.js'
@@ -32,13 +34,23 @@ const live = (it, el) => {
     const m = document.createElement('canvas'); m.className = 'shell-lib-live'; el.appendChild(m)
     return () => { T.stopped++; m.remove() }
 }
-const library = createLibrary({ model: Model, backend: memoryBackend(), files: ITEM_FILES, load: async f => (await fetch(itemUrl(f))).json() })
-const panel = installLibraryPanel(document.getElementById('p'), { library, thumbs, live,
+/* ON THIS PC (0.next): the origin's private file system as the folder, as workspace/test/projects.html has it -- the picker
+   is a person's to answer. Its leave is granted unless T.leave says otherwise. */
+const opfs = async () => {
+    const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('mine', { create: true })
+    d.queryPermission = async () => T.leave ?? 'granted'
+    d.requestPermission = async () => (T.leave = 'granted')
+    return d
+}
+const FOLDER = createFolderPlace({ kv: memoryKv(), picker: opfs })
+const library = createLibrary({ model: Model, backend: memoryBackend(), folder: folderItems(FOLDER), files: ITEM_FILES, load: async f => (await fetch(itemUrl(f))).json() })
+FOLDER.on(() => library.changed())
+const panel = installLibraryPanel(document.getElementById('p'), { library, folder: FOLDER, thumbs, live,
     insert: (asset, name) => { const d = Model.createDoc(); Model.insertAsset(d, asset, 'root'); T.inserted.push(name) },
     selection: () => T.selected ? { asset: Model.extractAsset(doc, T.selected), name: 'my ball' } : null,
     say: t => T.said.push(t), drag: it => T.dragged.push(it ? it.name : null),
     edit: it => { T.edited.push({ id: it.id, name: it.name, source: it.source }) } })
-window.CHECK = { T, library, panel, sphereId: sphere.id }
+window.CHECK = { T, FOLDER, opfs, library, panel, sphereId: sphere.id }
 </script>
 </body>
 </html>

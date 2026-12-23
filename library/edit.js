@@ -202,6 +202,8 @@ export function canon(asset) {
 export const canonItem = ({ name, category, tags, help, asset, preview }) =>
     JSON.stringify({ name: String(name ?? ''), category: String(category ?? ''), tags: [...(tags || [])], help: String(help ?? ''),
                      asset: canon(asset), preview: canon(preview ?? null) })
+/* what an item is, of its canonical state: not its name, category, tags or help, which the panel changes too */
+const madeOf = c => { const { asset, preview } = JSON.parse(c); return asset + preview }
 /** The same of what the scene would save now. */
 export function canonScene(doc) {
     const li = doc.libraryItem
@@ -315,6 +317,22 @@ export function installItemEditor({ BUILDER, RT, SHELL = null, library, tree, st
             const patch = { name: doc.title, category: li.details.category, tags: li.details.tags, help: li.details.help,
                             asset: got.asset, preview: got.preview }
             let item
+            /* ITS FILE CHANGED ON THE DISK since it was opened here (folder.js, 0.next: a synced folder, another browser):
+               not written over. This one is kept beside it as an item of its own, and the scene is that one's. */
+            const held = await library.get(li.id)
+            if (held?.where === 'folder' && saved.has(li.id) && madeOf(canonItem(held)) !== madeOf(saved.get(li.id))) {
+                try { item = await library.add({ ...patch, name: `${doc.title} copy`, where: 'folder' }) }
+                catch (e) { say(`not saved: ${e.message}`); return null }
+                doc.title = item.name
+                li.id = item.id
+                BUILDER.commit?.()
+                saved.set(item.id, canonItem(item))
+                lastText = null
+                thumbs?.want?.(item)
+                drawStrip()
+                say(`${held.name} was changed on the disk since it was opened: kept yours beside it as ${item.name}`)
+                return item
+            }
             try { item = await library.update(li.id, patch) }
             catch (e) {
                 if (!/no such item/.test(e?.message ?? '')) { say(`not saved: ${e.message}`); return null }
