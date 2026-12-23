@@ -18,13 +18,16 @@
 //              kept as files in library/items/ (a lens, an LED, the optics test's bench), listed in
 //              library/items/index.js
 //   mine       the user's, in the browser's IndexedDB -- as ray files are -- through `backend`, which a
-//              test replaces with memory
+//              test replaces with memory; and, as files, in the folder chosen for Projects on this PC
+//              (folder.js, 0.next): `folder()` gives them while the page may use it. Each of one's own says
+//              `where` it is, 'browser' or 'folder'; a new one goes where `keepIn` says, move() takes it across
 //   a file     a library exported and imported, to share between people or machines (exportLibrary /
 //              importLibrary): the user's items with it, as new ones
 //
 //   const L = createLibrary({ model, backend })   await L.list()   L.search(items, 'lens', { kind, source, tags })
 //   await L.add({ name, category, tags, help, asset })   await L.remove(id)   await L.rename(id, name)
 //   await L.update(id, { name, category, tags, help, asset })   await L.duplicate(id) -> one's own copy
+//   L.keepIn = 'folder'   await L.move(id, 'folder' | 'browser')   await L.look()
 //   tagCounts(items) -> [[tag, n], ...], the most used first
 //======================================================================================================================
 /* global indexedDB -- the browser's, used only by indexedDbBackend (a test passes memoryBackend) */
@@ -161,14 +164,35 @@ export function memoryBackend(initial = []) {
 /**
  * @param model    builder/model.js (createDoc, addObject, addGroup, addLight, addMaterial, extractAsset)
  * @param backend  where the user's items live (indexedDbBackend(), memoryBackend())
+ * @param folder   () => the user's items kept as files (folder.js folderItems), or null while there is no folder to use
  * @param files    the assemblies' files (library/items/index.js ITEM_FILES), and `load(file)` to read one
  */
-export function createLibrary({ model, backend = memoryBackend(), files = [], load = null } = {}) {
+export function createLibrary({ model, backend = memoryBackend(), folder = () => null, files = [], load = null } = {}) {
     let builtIns = null
     const listeners = new Set()
     const changed = () => { for (const f of listeners) { try { f() } catch (e) { console.error('[library]', e) } } }
     const newId = () => `mine:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+    /* what is this visit's to say about an item, and not kept with it */
+    const bare = ({ source: _s, kind: _k, where: _w, ...i }) => i
+    const known = (i, where) => ({ ...i, source: 'mine', kind: kindOf(i.asset), where })
+    let keepIn = 'browser'
+    const place = (where = keepIn) => where === 'folder' && folder() ? 'folder' : 'browser'
+    const storeOf = where => where === 'folder' ? folder() : backend
+    /* THE USER'S ITEMS, the folder's and the browser's: one that cannot be read does not take the other's with it. An id
+       in both is a move cut off between writing it there and removing it here: one item, the folder's. */
+    const own = async () => {
+        const out = [], f = folder()
+        if (f) try { out.push(...(await f.all()).map(i => known(i, 'folder'))) }
+        catch (e) { console.warn('[library] your items in the folder could not be read:', e?.message) }
+        const there = new Set(out.map(i => i.id))
+        try { out.push(...(await backend.all()).filter(i => !there.has(i.id)).map(i => known(i, 'browser'))) }
+        catch (e) { console.warn('[library] your items could not be read:', e?.message) }
+        return out
+    }
     const L = {
+        /** Where a new item goes: 'browser', or 'folder' -- the browser still, while there is no folder to use. */
+        get keepIn() { return keepIn },
+        set keepIn(v) { keepIn = v === 'folder' ? 'folder' : 'browser' },
         /** Every item: the built-in ones, then the user's, each list by category and name. */
         async list() {
             /* ONE HEADING PER CATEGORY: the files' items join the menu's under the same category (an
@@ -179,9 +203,7 @@ export function createLibrary({ model, backend = memoryBackend(), files = [], lo
                 for (const it of all) if (!rank.has(it.category)) rank.set(it.category, rank.size)
                 builtIns = all.map((it, i) => ({ it, i })).sort((a, b) => rank.get(a.it.category) - rank.get(b.it.category) || a.i - b.i).map(x => x.it)
             }
-            let mine = []
-            try { mine = (await backend.all()).map(i => ({ ...i, source: 'mine', kind: kindOf(i.asset) })) }
-            catch (e) { console.warn('[library] your items could not be read:', e?.message) }
+            const mine = await own()
             /* ONE'S OWN WITH THE BUILT-IN ONES OF THEIR CATEGORY, after them: a duplicated material listed
                under a second "Materials" heading at the bottom looked like another category. Categories
                only one's own items have come last, by name. */
@@ -193,30 +215,35 @@ export function createLibrary({ model, backend = memoryBackend(), files = [], lo
             return [...out, ...mine.filter(i => !cats.includes(i.category))]
         },
         search, tagCounts,
-        /** Keep an asset as one of the user's items. Returns the item. */
-        async add({ name, category = 'Mine', tags = [], help = '', asset, preview }) {
+        /** Keep an asset as one of the user's items, `where` (keepIn, unless said). Returns the item. */
+        async add({ name, category = 'Mine', tags = [], help = '', asset, preview, where }) {
             const item = { id: newId(), name: String(name ?? '').trim(), category: String(category || 'Mine').trim(), tags: normalTags(tags),
                            help: String(help ?? ''), asset: structuredClone(asset) }
             if (preview != null) item.preview = structuredClone(preview)
             const why = problemOf(item)
             if (why) throw new Error(`not added to the library: ${why}`)
-            await backend.put(item)
+            const at = place(where)
+            await storeOf(at).put(item)
             changed()
-            return { ...item, source: 'mine', kind: kindOf(item.asset) }
+            return known(item, at)
         },
         async remove(id) {
             if (!String(id).startsWith('mine:')) throw new Error('a built-in item cannot be removed')
-            await backend.delete(id); changed()
+            const it = (await own()).find(i => i.id === id)
+            if (it) await storeOf(it.where).delete(id)
+            changed()
         },
+        /** One of the user's items as it is kept now, or null. */
+        get: async id => (await own()).find(i => i.id === id) ?? null,
         async rename(id, name) { return L.update(id, { name }) },
         /** Change one of the user's items: any of name, category, tags, help, asset, preview (null takes a
          *  preview away). Checked as add() checks; returns the item. A built-in item is not the user's to
          *  change -- duplicate() it first. */
         async update(id, patch = {}) {
             if (!String(id).startsWith('mine:')) throw new Error('a built-in item cannot be changed: duplicate it first')
-            const it = (await backend.all()).find(i => i.id === id)
+            const it = await L.get(id)
             if (!it) throw new Error('no such item of yours')
-            const next = { ...it }
+            const next = bare(it)
             if ('name' in patch) next.name = String(patch.name ?? '').trim() || it.name
             if ('category' in patch) next.category = String(patch.category ?? '').trim() || 'Mine'
             if ('tags' in patch) next.tags = normalTags(patch.tags)
@@ -225,38 +252,58 @@ export function createLibrary({ model, backend = memoryBackend(), files = [], lo
             if ('preview' in patch) { if (patch.preview == null) delete next.preview; else next.preview = structuredClone(patch.preview) }
             const why = problemOf(next)
             if (why) throw new Error(`not changed: ${why}`)
-            await backend.put(next); changed()
-            return { ...next, source: 'mine', kind: kindOf(next.asset) }
+            await storeOf(it.where).put(next); changed()
+            return known(next, it.where)
         },
         /** A copy of any item, built in or the user's, as one of the user's: its category, tags and help
-         *  with it, named "... copy". How a built-in item becomes one to edit. */
+         *  with it, named "... copy". How a built-in item becomes one to edit. One of the user's is copied where it is. */
         async duplicate(id, { name } = {}) {
             const it = (await L.list()).find(i => i.id === id)
             if (!it) throw new Error('no such item')
             return L.add({ name: name ?? `${it.name} copy`, category: it.category, tags: it.tags, help: it.help,
-                           asset: it.asset, preview: it.preview })
+                           asset: it.asset, preview: it.preview, where: it.where })
         },
+        /** One of the user's items to the folder or the browser: written there, then removed where it was, its id kept
+         *  -- so an item open in the editor is still that one. Returns the item. */
+        async move(id, where) {
+            const it = await L.get(id)
+            if (!it) throw new Error('no such item of yours')
+            if (it.where === where) return it
+            const to = storeOf(where), from = storeOf(it.where)
+            if (!to) throw new Error('no folder to move it to: choose one, or allow it')
+            await to.put(bare(it))
+            await from.delete(id)
+            changed()
+            return known(bare(it), where)
+        },
+        /** The folder looked at again: its files changed by something else (or the folder another one) tells the
+         *  listeners. */
+        async look() {
+            try { if (await folder()?.changed()) changed() } catch (e) { console.warn('[library] folder:', e?.message) }
+        },
+        /** Tell the listeners the items may be others: the folder was chosen, allowed or let go. */
+        changed,
         /** Be told when the user's items change (a panel redraws). */
         on(fn) { listeners.add(fn); return () => listeners.delete(fn) },
         /** The user's items as a file's text (built-in ones ship with the program and are left out). */
         async exportLibrary() {
-            const items = (await backend.all()).map(({ source: _s, kind: _k, ...i }) => i)
+            const items = (await own()).map(bare)
             // `app`: which version of the application wrote the file (version.js); import reads only `items`
             return JSON.stringify({ format: FORMAT, version: VERSION, app: stamp(), items }, null, 1)
         },
         /** A file's items, added as new ones of the user's (a second import of the same file adds them
-         *  again, as a paste would). Returns { added, skipped: [{ name, why }] }. */
+         *  again, as a paste would), where keepIn says. Returns { added, skipped: [{ name, why }] }. */
         async importLibrary(text) {
             let j
             try { j = JSON.parse(text) } catch { throw new Error('not a library file (not JSON)') }
             if (j?.format !== FORMAT) throw new Error(`not a library file (format '${j?.format ?? 'none'}')`)
             if (!(j.version <= VERSION)) throw new Error(`a newer library file (version ${j.version}) than this program reads (${VERSION})`)
-            const added = [], skipped = []
+            const added = [], skipped = [], to = storeOf(place())
             for (const it of j.items || []) {
                 const why = problemOf(it)
                 if (why) { skipped.push({ name: it?.name ?? '?', why }); continue }
-                const item = { ...it, id: newId(), tags: normalTags(it.tags) }
-                await backend.put(item)
+                const item = { ...bare(it), id: newId(), tags: normalTags(it.tags) }
+                await to.put(item)
                 added.push(item)
             }
             if (added.length) changed()

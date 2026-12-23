@@ -128,6 +128,7 @@
         import { ask } from './workspace/ask.js'
         import { createScenePics, indexedDbPics, memoryPics, startCapture } from './workspace/scenepics.js'
         import { createLibrary, indexedDbBackend, memoryBackend } from './library/store.js'
+        import { folderItems } from './library/folder.js'
         import { installLibraryPanel } from './library/panel.js'
         import { createThumbs, indexedDbThumbs, memoryThumbs } from './library/thumbs.js'
         import { createStudio } from './library/studio.js'
@@ -470,7 +471,7 @@
         const FOLDER = window.FOLDER = createFolderPlace({ kv: storeNote ? memoryKv() : indexedDbKv() });
         try { await FOLDER.load(); } catch (e) { console.warn('[folder] not read:', e?.message); }
         const folderNote = FOLDER.state === 'prompt' || FOLDER.state === 'denied'
-            ? `the projects in the folder '${FOLDER.name}' wait for a click: File › Projects…, Allow` : null;
+            ? `the projects and library items in the folder '${FOLDER.name}' wait for a click: File › Projects…, Allow` : null;
         const PROJECTS = combineStores({ browser: createProjectStore({ backend: projectBackend }), folder: () => FOLDER.store });
         /* THE SCENES' PICTURES (workspace/scenepics.js, 0.63.0): the last picture each scene had, and how long it took to open,
            for its card -- a database of their own, or memory where the browser refuses storage */
@@ -1130,13 +1131,16 @@
                 },
             });
             /* THE LIBRARY: its items put in where a paste would go (the tree's selection), the selection
-               kept as one's own. One's own live in IndexedDB; a browser that refuses it keeps them for
+               kept as one's own. One's own live in IndexedDB, or as files in the folder on this PC
+               (library/folder.js, 0.next); a browser that refuses it keeps them for
                the visit, and says so. */
             {
                 let backend = indexedDbBackend();
                 try { await backend.all(); } catch (e) { console.warn('[library] IndexedDB refused, your items last this visit:', e?.message); backend = memoryBackend(); }
-                const library = window.LIBRARY = createLibrary({ model: Model, backend, files: ITEM_FILES,
+                const library = window.LIBRARY = createLibrary({ model: Model, backend, folder: folderItems(FOLDER), files: ITEM_FILES,
                     load: async f => (await fetch(itemUrl(f))).json() });
+                // the folder on this PC chosen, allowed or let go, here or in the Project panel: other items
+                FOLDER.on(() => library.changed());
                 /* THE PICTURES (library/thumbs.js, library/studio.js): made by a second, quiet renderer --
                    the studio -- started the first time the panel is seen, and only while the view has
                    been left alone for a moment, so they never cost a frame of what is being worked on */
@@ -1189,13 +1193,13 @@
                 /* EDITING AN ITEM (library/edit.js): a scene of its own, the tree isolated on it, Save and Close
                    over the view */
                 window.ITEM_EDITOR = installItemEditor({ BUILDER, RT, SHELL, library, tree: builderTree, stage, say: status, thumbs });
-                window.LIBRARY_PANEL = installLibraryPanel(libraryEl, { library, say: status, thumbs, drag: it => { dragged = it; },
+                window.LIBRARY_PANEL = installLibraryPanel(libraryEl, { library, folder: FOLDER, say: status, thumbs, drag: it => { dragged = it; },
                     live: (item, el) => studio ? studio.live(item, el) : null,
                     insert: (asset, name) => { builderTree.insertAsset(asset); status(`put in: ${name}`); },
                     selection: () => builderTree.selectedAsset(),
                     edit: item => window.ITEM_EDITOR.open(item) });
                 // after the panel exists: a panel already showing is told at once, and the note needs the panel
-                SHELL.onVisible('library', v => { if (v) startStudio(); });
+                SHELL.onVisible('library', v => { window.LIBRARY_PANEL.visible(v); if (v) startStudio(); });
             }
             panel = builderPanel = installBuilderPanel(propsTable, BUILDER, {
                 onLabel: () => builderTree.rebuild(),

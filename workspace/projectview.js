@@ -145,7 +145,7 @@ export function installProjectView(host, { session, BUILDER, ops, picture = () =
                 if (blocked()) return
                 await session.create('New project', { where: 'folder' }); showWork()
             }),
-            say1(`In the folder '${name}', a file each, saved as it changes. Files put there by hand are listed too.`),
+            say1(`In the folder '${name}', a file each, saved as it changes. Files put there by hand are listed too. Your library items on this PC are in its subfolder 'library'.`),
             button('Change folder…', 'Another folder: the projects in this one stay in it', async () => {
                 if (isFolderId(session.info()?.id)) return say('the project open here is in this folder: open or move another one first')
                 await folder.choose(); lastList = 0; look()
