@@ -1042,8 +1042,8 @@ for (const [name, { mod }] of modules) {
     ok('ch.21: kit/gpu.js lays out a struct as tinywebgpu does: the small one in both orders, every type, and ShadyTracer\'s UB', agree(Gc.SMALL) && agree(Gc.SMALL_BAD) && agree(Gc.ENGINE_UB)
         && agree([['a', 'f32'], ['m3', 'mat3x3<f32>'], ['b', 'u32'], ['v2', 'vec2<i32>'], ['m2', 'mat2x2<f32>'], ['c', 'f32'], ['m4', 'mat4x4<f32>'], ['v3', 'vec3<u32>'], ['d', 'i32']]))
     const L1 = K.layoutStruct(Gc.SMALL), L2 = K.layoutStruct(Gc.SMALL_BAD), L3 = K.layoutStruct(Gc.ENGINE_UB)
-    ok('ch.21: the page\'s structs: 64 bytes (8 padding), 80 (24), and UB 138 fields in 1120 bytes (28)', L1.bytes === 64 && 4 * L1.padWords === 8 && L2.bytes === 80 && 4 * L2.padWords === 24
-        && L3.fields.length === 138 && L3.bytes === 1120 && 4 * L3.padWords === 28, `${L3.fields.length} ${L3.bytes} ${4 * L3.padWords}`)
+    ok('ch.21: the page\'s structs: 64 bytes (8 padding), 80 (24), and UB 139 fields in 1120 bytes (24)', L1.bytes === 64 && 4 * L1.padWords === 8 && L2.bytes === 80 && 4 * L2.padWords === 24
+        && L3.fields.length === 139 && L3.bytes === 1120 && 4 * L3.padWords === 24, `${L3.fields.length} ${L3.bytes} ${4 * L3.padWords}`)
     // lock-step: a group is as long as its slowest lane
     const ls = K.lockstep([1, 5, 2, 2, 3, 3], 2)
     ok('ch.21: lockstep: groups as long as their slowest lane', ls.time === 2 * (5 + 2 + 3) && ls.work === 16 && Math.abs(ls.use - 0.8) < 1e-12)
@@ -1318,7 +1318,7 @@ for (const [name, { mod }] of modules) {
     ok('ch.27: 0.10.0\'s shade 11.4 to 5.9 s and the revisits 4.2 and 3.0 to 2.0 and 0.56 are the review\'s', rv.includes('| Noise library | 11.4 s | 5.9 s | −48% |') && rv.includes('| Noise library: show it again, hide it again (texts seen before) | 4.2 s, 3.0 s | 2.0 s, 0.56 s |'))
     // the kernels: the model's seventeen are the engine's table today (the step cache off, the photon map on), and exactly
     // the march, surface, occlusion and emitter-resolve kernels (and the step cache's fill) declare the scene's uniforms
-    const table = [...rm.slice(rm.indexOf('const wavefrontKernels = '), rm.indexOf('PER-KERNEL GPU TIME')).matchAll(/\['(\w+)', 'prog_/g)].map(m => m[1]).filter(n => n !== 'stepcache_fill')
+    const table = [...rm.slice(rm.indexOf('const wavefrontKernels = '), rm.indexOf('PER-KERNEL GPU TIME')).matchAll(/\['(\w+)', 'prog_/g)].map(m => m[1]).filter(n => n !== 'stepcache_fill' && !n.startsWith('viewport_'))     // the Viewport's three: built only while it is asked for
     const mine = Object.keys({ ...CK.FREE, ...CK.sceneKernels(0) })
     const kernelText = name => { const i = wf.indexOf(`export let prog_${name} =`); return i < 0 ? '' : wf.slice(i, wf.indexOf('\nexport ', i + 10)) }
     const sceneful = ['march', 'surface', 'occlude', 'stepcache_fill', 'occlude_emit'].every(n => kernelText(n).includes('computeUniformTypes(scene.uniforms)'))

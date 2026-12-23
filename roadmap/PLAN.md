@@ -16,6 +16,15 @@ photon map, scattering inside materials, an Optics-view beam view -- has its own
 (2026-10-16). **Translucent and scattering materials** -- opal sheets, diffuser films, light guides, milky glass:
 the options in `DIFFUSERS.md` (2026-10-29), the first two built (below).
 
+## The Viewport: one fixed ray a pixel — built 2026-12-23 (0.next), NOT yet seen
+
+The user (2026-12-23) wants a very fast render without noise for visualising and building scenes; the light matters less.
+Step 1 of two, chosen from options: no path tracing, one deterministic ray a pixel, a fixed light, dark corners and edge
+lines (`lib/pathtracer/README.md` § *The Viewport*). Verified on Dawn over lavapipe; its speed and its look are the
+user's to judge. **What decides the next step** is Tests > viewport-cost, its as-data rows above all: those are what is
+shown during an edit. If they are too slow, step 2 is a triangle mesh per object, sampled once from its distance and
+drawn by the rasteriser, so that moving an object is one matrix.
+
 ## Image textures on surfaces — built 2026-11-06 (0.84.0), NOT yet seen
 
 The user (2026-11-06): "a texture that can act as an emitting surface as well ... alignment, positioning, repeating,

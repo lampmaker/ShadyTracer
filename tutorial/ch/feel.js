@@ -13,7 +13,7 @@ import { boot } from '../kit/page.js'
 import * as F from '../kit/feel.js'
 import { MODE } from '../../lib/pathtracer/quality.js'
 
-const MODE_NAME = { [MODE.FULL]: 'full', [MODE.DRAFT]: 'Draft', [MODE.SKETCH]: 'Sketch' }
+const MODE_NAME = { [MODE.FULL]: 'full', [MODE.DRAFT]: 'Draft', [MODE.SKETCH]: 'Sketch', [MODE.VIEWPORT]: 'Viewport' }
 const RES = { 640: [640, 360], 1280: [1280, 720], 1920: [1920, 1080] }
 export const sampleOf = lv => Math.round(10 ** lv)
 
@@ -66,7 +66,7 @@ export const figures = {
         controls: [
             { type: 'seg', key: 'held', label: 'a drag that pauses', options: [['held', 'holds while the button is down'], ['free', 'only pokes (no hold)']] },
             { type: 'seg', key: 'moveFast', label: 'fast while moving', options: [[1, 'on'], [0, 'off']] },
-            { type: 'seg', key: 'moveMode', label: 'as', options: [[MODE.DRAFT, 'Draft'], [MODE.SKETCH, 'Sketch']] },
+            { type: 'seg', key: 'moveMode', label: 'as', options: [[MODE.DRAFT, 'Draft'], [MODE.SKETCH, 'Sketch'], [MODE.VIEWPORT, 'Viewport']] },
         ],
         steps: { drag: { held: 'held', moveFast: 1, moveMode: MODE.DRAFT }, free: { held: 'free', moveFast: 1, moveMode: MODE.DRAFT }, off: { held: 'held', moveFast: 0, moveMode: MODE.DRAFT } },
         draw(pen, s) {

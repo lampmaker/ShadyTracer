@@ -10,7 +10,8 @@ The [Render settings](show:renderer) panel's **Quality** box has the same preset
 
 | preset | traces | for |
 |---|---|---|
-| **Sketch** | shapes only: a fixed flat light, no shadows. Mirrors and glass still show what they reflect and what is behind them | modelling, fastest |
+| **Viewport** | no path tracing: one fixed ray per pixel, the shapes in their own colours under a fixed light, corners darkened and edges drawn. No noise, whole in one frame. Mirrors and glass look like paint | building a scene |
+| **Sketch** | shapes only: a fixed flat light, no shadows. Mirrors and glass still show what they reflect and what is behind them | modelling, when you want to see through glass |
 | **Draft** | light straight from the sun, sky and lamps, with shadows; no bounce light | placing lights |
 | **Standard** | full path tracing: up to 10 bounces, caustics and the lights' rays on | the picture |
 | **High** | up to 24 bounces and twice the photons, for long chains through glass and quieter caustics | a final render; slower per sample |
@@ -24,7 +25,16 @@ own colour: mirrors, metal and glass too, so you see their shapes rather than wh
 them. Lamps and glowing surfaces keep glowing. It applies only to a Sketch you chose, not to a Standard picture
 traced as Sketch while you move.
 
-**What each one traces, side by side.** A camera path is a ray followed from the camera into the scene. *Stops at the
+**Viewport** has no noise because nothing in it is random. The first frame is the whole picture. The next fifteen only
+smooth the edges, and then the graphics card has nothing to do until something changes. What it leaves out:
+- **Light:** the scene's lights, sun and sky do not shine. A lamp or glowing surface is drawn as bright as it is, and
+  lights nothing. There are no shadows.
+- **Glass and mirrors** are drawn as paint in their own colour, so you see their shape.
+- **The background** is a plain grey. Dust, ray warps and the camera's depth of field are not drawn.
+
+**Edge lines**, in the Quality box while Viewport is chosen, switches off the dark lines along outlines and sharp edges.
+
+**What each one traces, side by side.** Viewport is not in this table: it follows no paths. A camera path is a ray followed from the camera into the scene. *Stops at the
 first matte surface* means it ends at the first diffuse or glossy surface it meets, after any mirrors, clear or frosted
 glass and near-mirror metal on the way.
 
@@ -48,7 +58,8 @@ move a value, a Standard, High or Custom picture is traced as **Draft**. The ful
 you stop.
 - **Sketch instead:** choose it in the same menu, under *While moving*. It is lighter on a heavy scene, but the
   picture changes more when you stop.
-- **Already light:** Draft, Sketch and Optics are not changed by it.
+- **Viewport instead:** in the same place. No noise while you move, but glass and mirrors look like paint until you stop.
+- **Already light:** Viewport, Draft, Sketch and Optics are not changed by it.
 - **Saved pictures:** a save is always traced as set.
 - **Turning it off:** click ⚡.
 

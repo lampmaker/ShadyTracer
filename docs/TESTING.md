@@ -411,6 +411,11 @@ and every CSG group above it is compiled, once for each copy (`builder/scenedata
 38 KB for one copy. `await BENCH.scenedata.view(n)` and `.run(...rows)` as above;
 `node bench/test/scenedata.test.mjs` checks the rows without a GPU.
 
+**What the Viewport costs** (Tests > **viewport-cost**, `bench/viewport.js`; since 0.next): four of the scenes above, each
+as data in the Viewport, Sketch with everything diffuse, Sketch and Draft, then baked in the first two. It asks whether one
+fixed ray a pixel is fast enough to edit in on a real card; not pressed yet. `node bench/test/viewport.test.mjs` checks the
+rows without a GPU.
+
 **The data walk's own cost** (Tests > **overhead**, `bench/overhead.js`; since 0.22.12) is a fourth, a few minutes: the
 Menger cubes as they are, then with their bend and twist made plain groups, then one Menger cube alone, then the material
 test, each codegen and as data, and the first row again. Both ways take the same steps a ray (counted on a software GPU),
